@@ -1,0 +1,650 @@
+@import "tailwindcss";
+
+@custom-variant light (&:where([data-theme="light"] *));
+
+/* Four colour themes. On <html>, data-palette picks one and data-theme says
+   whether the lamp is on (light) or off (dark). The 3D room and the games read
+   these colours too. The names of the themes are in src/lib/theme.ts. */
+
+/* Lilac: plum walls, cream and terracotta. */
+[data-palette="lilac"] {
+  /* Behind page titles and project covers. */
+  --deep: #4b3560;
+  --soft: #cdb5da;
+  --warm: #f2c7a5;
+  --bold: #dc8a66;
+  /* The room. "paint" is the lamp and the plant pot, "knit" her sweater. */
+  --wall-top: #55406d;
+  --wall-low: #71537c;
+  --wood: #8f4b35;
+  --wood-edge: #b5684b;
+  --cloth: #d9a7ad;
+  --paint: #c4603f;
+  --knit: #d98c98;
+  --knit-trim: #f9e6d3;
+  --glasses: #8a3526;
+  --laptop: #8a72a3;
+  --cream: #f0dcc4;
+  /* Skies and mountains, from darkest to lightest. */
+  --night-1: #120c20;
+  --night-2: #1f1530;
+  --night-3: #2b1d3c;
+  --night-4: #3e2d59;
+  --night-5: #534070;
+  --night-6: #6f5392;
+  --night-7: #93709c;
+}
+
+[data-palette="lilac"][data-theme="dark"] {
+  --wall-top: #21172d;
+  --wall-low: #33244a;
+}
+
+:where([data-palette="lilac"])[data-theme="light"],
+:where([data-palette="lilac"]) [data-theme="light"] {
+  --bg: #fdf7f0;
+  --surface: #f3e9f2;
+  --raised: #fffdfa;
+  --line: #dccbe0;
+  --text: #2e2038;
+  --muted: #665371;
+  --accent: #b9522f;
+  --on-accent: #fff8ef;
+  --accent-text: #a44423;
+  --tint: #93709f;
+}
+
+:where([data-palette="lilac"])[data-theme="dark"],
+:where([data-palette="lilac"]) [data-theme="dark"] {
+  --bg: #1f1629;
+  --surface: #2b2038;
+  --raised: #382a49;
+  --line: #4c3b60;
+  --text: #f8eee9;
+  --muted: #c6b3cf;
+  --accent: #e88d64;
+  --on-accent: #2a1830;
+  --accent-text: #f3a683;
+  --tint: #a284b5;
+}
+
+/* Rose: berry walls, blush and walnut. */
+[data-palette="rose"] {
+  /* Behind page titles and project covers. */
+  --deep: #6a2b45;
+  --soft: #efc3ca;
+  --warm: #f5d9bd;
+  --bold: #dd8a90;
+  /* The room. "paint" is the lamp and the plant pot, "knit" her sweater. */
+  --wall-top: #6b3850;
+  --wall-low: #865063;
+  --wood: #6b4033;
+  --wood-edge: #96604b;
+  --cloth: #f0cdca;
+  --paint: #d9a064;
+  --knit: #f3dfcd;
+  --knit-trim: #d9808c;
+  --glasses: #7c1f40;
+  --laptop: #cf93a0;
+  --cream: #f6e2d3;
+  /* Skies and mountains, from darkest to lightest. */
+  --night-1: #1d0812;
+  --night-2: #2d101e;
+  --night-3: #3a1828;
+  --night-4: #55253c;
+  --night-5: #6c3750;
+  --night-6: #8e4869;
+  --night-7: #a36c84;
+}
+
+[data-palette="rose"][data-theme="dark"] {
+  --wall-top: #28141e;
+  --wall-low: #402334;
+}
+
+:where([data-palette="rose"])[data-theme="light"],
+:where([data-palette="rose"]) [data-theme="light"] {
+  --bg: #fef7f4;
+  --surface: #f9e8e8;
+  --raised: #fffdfb;
+  --line: #ebccd1;
+  --text: #3a1a29;
+  --muted: #785062;
+  --accent: #ad3a5d;
+  --on-accent: #fff6f4;
+  --accent-text: #9a2f50;
+  --tint: #b9728b;
+}
+
+:where([data-palette="rose"])[data-theme="dark"],
+:where([data-palette="rose"]) [data-theme="dark"] {
+  --bg: #24121a;
+  --surface: #331c26;
+  --raised: #432735;
+  --line: #5b3848;
+  --text: #fbeeec;
+  --muted: #d5b2bd;
+  --accent: #f094a6;
+  --on-accent: #2f101b;
+  --accent-text: #f7aebb;
+  --tint: #b87f92;
+}
+
+/* Sage: garden-green walls, linen and ochre. */
+[data-palette="sage"] {
+  /* Behind page titles and project covers. */
+  --deep: #2f4d3e;
+  --soft: #c3d4be;
+  --warm: #f0dfb0;
+  --bold: #dba660;
+  /* The room. "paint" is the lamp and the plant pot, "knit" her sweater. */
+  --wall-top: #3b574a;
+  --wall-low: #527060;
+  --wood: #7c5534;
+  --wood-edge: #a97a4c;
+  --cloth: #eadfc4;
+  --paint: #b9683d;
+  --knit: #dda84f;
+  --knit-trim: #fbf0d8;
+  --glasses: #2c4a3b;
+  --laptop: #a9bfa6;
+  --cream: #f4ead2;
+  /* Skies and mountains, from darkest to lightest. */
+  --night-1: #05140e;
+  --night-2: #0b2018;
+  --night-3: #122b21;
+  --night-4: #1d3f31;
+  --night-5: #2f5444;
+  --night-6: #3e6e5a;
+  --night-7: #648878;
+}
+
+[data-palette="sage"][data-theme="dark"] {
+  --wall-top: #15201a;
+  --wall-low: #22342b;
+}
+
+:where([data-palette="sage"])[data-theme="light"],
+:where([data-palette="sage"]) [data-theme="light"] {
+  --bg: #f9f8ef;
+  --surface: #eaefe2;
+  --raised: #fefefa;
+  --line: #cfd9c5;
+  --text: #1f2d25;
+  --muted: #51645a;
+  --accent: #3d6b50;
+  --on-accent: #f8fbf3;
+  --accent-text: #325f45;
+  --tint: #7f9c86;
+}
+
+:where([data-palette="sage"])[data-theme="dark"],
+:where([data-palette="sage"]) [data-theme="dark"] {
+  --bg: #141d18;
+  --surface: #1e2a23;
+  --raised: #2a3930;
+  --line: #3c5044;
+  --text: #f3f4e9;
+  --muted: #b5c6b7;
+  --accent: #e2b45d;
+  --on-accent: #1d2412;
+  --accent-text: #eec87b;
+  --tint: #7f9f89;
+}
+
+/* Ocean: deep blue walls, sand and coral. */
+[data-palette="ocean"] {
+  /* Behind page titles and project covers. */
+  --deep: #1f4560;
+  --soft: #b7d2e1;
+  --warm: #f3dab6;
+  --bold: #ed9c82;
+  /* The room. "paint" is the lamp and the plant pot, "knit" her sweater. */
+  --wall-top: #2c4d6b;
+  --wall-low: #456a89;
+  --wood: #80614b;
+  --wood-edge: #b08c6c;
+  --cloth: #cfe1ea;
+  --paint: #dd9440;
+  --knit: #ec907b;
+  --knit-trim: #fdf1e2;
+  --glasses: #1f3f5c;
+  --laptop: #7fa3bd;
+  --cream: #f5ecdd;
+  /* Skies and mountains, from darkest to lightest. */
+  --night-1: #03111f;
+  --night-2: #071d30;
+  --night-3: #0d273d;
+  --night-4: #163a59;
+  --night-5: #284e71;
+  --night-6: #346794;
+  --night-7: #5d83a6;
+}
+
+[data-palette="ocean"][data-theme="dark"] {
+  --wall-top: #101d2c;
+  --wall-low: #1c3148;
+}
+
+:where([data-palette="ocean"])[data-theme="light"],
+:where([data-palette="ocean"]) [data-theme="light"] {
+  --bg: #f6f9fb;
+  --surface: #e4edf4;
+  --raised: #fdfeff;
+  --line: #c6d6e2;
+  --text: #16283a;
+  --muted: #4b6176;
+  --accent: #1f6185;
+  --on-accent: #f4fafd;
+  --accent-text: #1b587a;
+  --tint: #6f95b0;
+}
+
+:where([data-palette="ocean"])[data-theme="dark"],
+:where([data-palette="ocean"]) [data-theme="dark"] {
+  --bg: #0f1a27;
+  --surface: #182637;
+  --raised: #233549;
+  --line: #34495f;
+  --text: #eef4f6;
+  --muted: #aac0d1;
+  --accent: #f2957e;
+  --on-accent: #2a1216;
+  --accent-text: #f8af9c;
+  --tint: #7b9fba;
+}
+
+/* Browsers can only fade a variable when they know that it holds a colour. */
+@property --bg {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #fdf7f0;
+}
+
+@property --surface {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f3e9f2;
+}
+
+@property --raised {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #fffdfa;
+}
+
+@property --line {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #dccbe0;
+}
+
+@property --text {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #2e2038;
+}
+
+@property --muted {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #665371;
+}
+
+@property --wall-top {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #55406d;
+}
+
+@property --wall-low {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #71537c;
+}
+
+:root {
+  transition: --bg 350ms,
+    --surface 350ms,
+    --raised 350ms,
+    --line 350ms,
+    --text 350ms,
+    --muted 350ms,
+    --wall-top 350ms,
+    --wall-low 350ms;
+}
+
+[data-theme] {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* The drawn furniture, which gets darker when the lamp is off. */
+:root {
+  --desk: var(--wood);
+  --desk-edge: var(--wood-edge);
+  --trim: var(--cream);
+  --curtain: var(--cloth);
+  --lamp: 1;
+}
+
+:root[data-theme="dark"] {
+  --desk: color-mix(in oklab, var(--wood) 28%, var(--wall-top));
+  --desk-edge: color-mix(in oklab, var(--wood-edge) 32%, var(--wall-low));
+  --trim: color-mix(in oklab, var(--cream) 50%, var(--wall-low));
+  --curtain: color-mix(in oklab, var(--cloth) 35%, var(--wall-low));
+  --lamp: 0;
+}
+
+/* Sets the text colour again where data-theme changes part-way down a page. */
+.field {
+  color: var(--text);
+}
+
+.field-pale {
+  --accent-text: var(--text);
+  --muted: color-mix(in oklab, var(--text) 85%, white);
+}
+
+.field-bold {
+  --accent: var(--text);
+  --accent-text: var(--text);
+  --muted: var(--text);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-accent-text: var(--accent-text);
+  --color-tint: var(--tint);
+  --color-deep: var(--deep);
+  --color-soft: var(--soft);
+  --color-warm: var(--warm);
+  --color-bold: var(--bold);
+  --color-wood: var(--wood);
+  --color-wood-edge: var(--wood-edge);
+  --color-night-1: var(--night-1);
+  --color-night-2: var(--night-2);
+  --color-night-3: var(--night-3);
+  --color-night-4: var(--night-4);
+  --color-night-6: var(--night-6);
+  --font-sans: var(--font-figtree), system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 5.5rem;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-yeseva), Georgia, serif;
+    font-weight: 400;
+    letter-spacing: -0.005em;
+    line-height: 1.12;
+    text-wrap: balance;
+  }
+
+  p,
+  li {
+    text-wrap: pretty;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  button {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  .wrap {
+    width: 100%;
+    max-width: 75rem;
+    margin-inline: auto;
+    padding-inline: clamp(1.25rem, 4vw, 3rem);
+  }
+
+  .section {
+    padding-block: clamp(4rem, 9vw, 7.5rem);
+  }
+
+  .section-title {
+    font-size: clamp(2rem, 4.5vw, 3rem);
+  }
+
+  .link {
+    text-decoration: underline;
+    text-decoration-color: var(--tint);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.25em;
+    transition: text-decoration-color 150ms;
+  }
+
+  .link:hover {
+    text-decoration-color: var(--accent-text);
+  }
+
+  .button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.875rem;
+    justify-content: center;
+    padding: 0.5rem 1.25rem;
+    border: 1px solid color-mix(in oklab, currentColor 45%, transparent);
+    border-radius: 12px;
+    font-weight: 600;
+    transition: background-color 150ms, border-color 150ms;
+  }
+
+  .button:hover {
+    border-color: currentColor;
+  }
+
+  .button-primary {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .button-primary:hover {
+    border-color: var(--accent);
+    background: color-mix(in oklab, var(--accent) 86%, var(--text));
+  }
+
+  /* The heading typeface, for text that is not a heading. */
+  .display {
+    font-family: var(--font-yeseva), Georgia, serif;
+    font-weight: 400;
+    letter-spacing: -0.005em;
+  }
+
+  /* Hangs under the header, in line with the right edge of the page. */
+  .theme-menu {
+    inset: 4.25rem calc(max(0px, (100% - 75rem) / 2) + clamp(1.25rem, 4vw, 3rem)) auto auto;
+  }
+
+  .theme-menu:popover-open {
+    animation: arrive 250ms ease-out;
+  }
+
+  .tilt {
+    perspective: 900px;
+  }
+
+  .tilt-card {
+    position: relative;
+    overflow: hidden;
+    border-radius: 1rem;
+    transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+    transition: transform 200ms ease-out, box-shadow 300ms;
+  }
+
+  .tilt-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      circle at var(--shine-x, 50%) var(--shine-y, 50%),
+      rgb(255 255 255 / 0.3),
+      transparent 55%
+    );
+    opacity: 0;
+    transition: opacity 300ms;
+  }
+
+  .tilt:hover .tilt-card {
+    box-shadow: 0 1.25rem 2.5rem -1rem rgb(46 32 56 / 0.45);
+  }
+
+  .tilt:hover .tilt-card::after {
+    opacity: 1;
+  }
+
+  /* Text on the home page and in page titles arrives one line after another. */
+  .arrive > * {
+    animation: arrive 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  .arrive > :nth-child(2) {
+    animation-delay: 40ms;
+  }
+
+  .arrive > :nth-child(n + 3) {
+    animation-delay: 80ms;
+  }
+
+  .settle {
+    animation: settle 380ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  }
+
+  .lamp-light {
+    opacity: var(--lamp);
+    transition: opacity 300ms;
+  }
+
+  /* Lamplight on the wall behind the 3D room. */
+  .lamp-wall {
+    background: radial-gradient(
+      ellipse 46rem 28rem at 70% 66%,
+      rgb(255 185 138 / 0.5),
+      transparent 72%
+    );
+  }
+
+  .breathe {
+    transform-origin: 0 0;
+    animation: breathe 4.5s ease-in-out infinite alternate;
+  }
+
+  .tail {
+    transform-origin: 96px -12px;
+    animation: tail 5s ease-in-out infinite alternate;
+  }
+
+  .steam {
+    animation: steam 4s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(-26px) rotate(-3deg);
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+}
+
+/* Rises into place while it scrolls into view. Browsers without scroll-driven
+   animations simply show it. */
+@supports (animation-timeline: view()) {
+  @media screen {
+    .reveal {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+  }
+}
+
+@keyframes breathe {
+  from {
+    transform: scaleY(0.985);
+  }
+  to {
+    transform: scaleY(1.03);
+  }
+}
+
+@keyframes tail {
+  0%,
+  70% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(-5deg);
+  }
+}
+
+@keyframes steam {
+  from {
+    transform: translateY(3px);
+  }
+  to {
+    transform: translateY(-5px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation: none !important;
+  }
+}
