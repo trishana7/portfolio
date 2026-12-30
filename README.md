@@ -17,9 +17,9 @@ pnpm lint
 | --- | --- |
 | `/` | Headline, two projects and the games |
 | `/projects` | All projects, each with its own page |
-| `/experience` | Jobs, newest first, and education |
+| `/experience` | Jobs, newest first, education and training |
 | `/about` | Bio, services and skills |
-| `/play` | Moth Light, Yarn Bounce, Pagoda, Moon Jar, Last One Standing and Who Took It? |
+| `/play` | Moth Light, Yarn Bounce, Pagoda, Moon Jar, Last One Standing and Who Was the Killer? |
 | `/contact` | Email, phone and social links |
 
 The menu is in `src/content/pages.ts`.
@@ -44,7 +44,7 @@ in `src/components/room` is shown instead. All movement stops for visitors who a
 
 Each game has a folder in `src/games`, with its rules in a separate file from what is drawn on screen.
 Titles and instructions are in `src/content/games.ts`. Moth Light uses your skills from `skills.ts`.
-Best results are saved in the visitor's browser. All but Who Took It? share `CanvasGame.tsx`, which has the
+Best results are saved in the visitor's browser. All but Who Was the Killer? share `CanvasGame.tsx`, which has the
 score, pause, sound and controls.
 
 ## Change your details
@@ -55,7 +55,7 @@ it is drawn in `src/three/room.ts`.
 | File | What to edit |
 | --- | --- |
 | `profile.ts` | Name, role, headline, bio, location, email, phone, social links, CV, site address |
-| `experience.ts` | Jobs, newest first, and education |
+| `experience.ts` | Jobs, newest first, education and training |
 | `services.ts` | What you offer, shown on the About page |
 | `projects.ts` | Projects and what is on their pages. The first two are on the home page |
 | `skills.ts` | Skill groups and notes |

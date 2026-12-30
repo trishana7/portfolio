@@ -184,13 +184,15 @@ const art: Record<GameSlug, ReactNode> = {
       </g>
     </>
   ),
-  "who-took-it": (
+  "who-was-the-killer": (
     <>
-      <rect width="640" height="400" fill="var(--night-4)" />
-      <circle cx="560" cy="70" r="50" fill="#fff0cf" opacity=".14" />
-      <circle cx="560" cy="70" r="31" fill="#fff0cf" />
-      <path d={near} fill="var(--night-3)" />
-      <path d="M0 372H640V400H0Z" fill="var(--night-2)" />
+      <rect width="640" height="400" fill="var(--night-3)" />
+      {/* A storm. */}
+      <path d="M470 0H640V64Q600 92 566 70 520 92 498 58 462 48 470 0ZM0 0H150Q148 44 110 42 84 72 48 50 18 62 0 40Z" fill="var(--night-5)" />
+      <path d="M574 60L536 138H562L542 206 604 118H574L596 60Z" fill="#ffe08a" />
+      <path d="M40 90l-12 30M96 74l-12 30M60 170l-12 30M604 210l-12 30M536 232l-12 30M620 290l-12 30M30 270l-12 30M500 40l-12 30" stroke="#fff" strokeWidth="4" strokeLinecap="round" opacity=".35" />
+      <path d={near} fill="var(--night-2)" />
+      <path d="M0 372H640V400H0Z" fill="var(--night-1)" />
       <path d="M404 92V34H440V120Z" fill="var(--wood)" />
       <path d="M92 142L180 60H420L508 142Z" fill="var(--paint)" />
       <path d="M118 118H482M146 92H454" stroke="#000" strokeWidth="4" opacity=".16" />

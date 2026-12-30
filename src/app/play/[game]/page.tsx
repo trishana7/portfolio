@@ -10,7 +10,7 @@ import { LastOneStanding } from "@/games/last-one-standing/LastOneStanding";
 import { MoonJar } from "@/games/moon-jar/MoonJar";
 import { MothLight } from "@/games/moth-light/MothLight";
 import { Pagoda } from "@/games/pagoda/Pagoda";
-import { WhoTookIt } from "@/games/who-took-it/WhoTookIt";
+import { WhoWasTheKiller } from "@/games/who-was-the-killer/WhoWasTheKiller";
 import { YarnBounce } from "@/games/yarn-bounce/YarnBounce";
 
 export const dynamicParams = false;
@@ -25,7 +25,7 @@ const boards: Record<GameSlug, ReactNode> = {
   pagoda: <Pagoda />,
   "moon-jar": <MoonJar />,
   "last-one-standing": <LastOneStanding />,
-  "who-took-it": <WhoTookIt />,
+  "who-was-the-killer": <WhoWasTheKiller />,
 };
 
 export function generateStaticParams() {

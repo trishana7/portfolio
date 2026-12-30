@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import type { RoomName } from "./cases";
+import type { RoomName } from "./story";
 
 const LAMP = "#ffd68a";
 const books = ["var(--paint)", "var(--soft)", "var(--bold)", "var(--cream)", "var(--cloth)", "var(--warm)"];

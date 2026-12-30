@@ -1,4 +1,4 @@
-export type GameSlug = "moth-light" | "yarn-bounce" | "pagoda" | "moon-jar" | "last-one-standing" | "who-took-it";
+export type GameSlug = "moth-light" | "yarn-bounce" | "pagoda" | "moon-jar" | "last-one-standing" | "who-was-the-killer";
 
 /** What to press, and what it does. */
 export type Control = {
@@ -166,28 +166,30 @@ export const games: GameInfo[] = [
     ],
   },
   {
-    slug: "who-took-it",
-    title: "Who Took It?",
-    summary: "Search the house, hear the suspects, and find the one who lies.",
-    goal: "Work out where everyone was. The one who lies is the thief.",
+    slug: "who-was-the-killer",
+    title: "Who Was the Killer?",
+    summary: "A storm, a closed road and a killer among the guests. A mystery in four chapters.",
+    goal: "Find the killer before the storm ends, and save as many guests as you can.",
     controls: [
-      { use: ["Press a room"], for: "Search it for a clue" },
-      { use: ["Press a person"], for: "Then a room, to put them there" },
-      { use: ["Accuse"], for: "Name the thief" },
+      { use: ["Press a room"], for: "Search it, once a day" },
+      { use: ["Question"], for: "Ask a guest about the evening, once a day" },
+      { use: ["Accuse"], for: "Name the killer" },
+      { use: ["End the day"], for: "Wait for more clues, but lose a guest" },
     ],
     things: {
-      title: "What to believe",
+      title: "What you find out",
       items: [
-        { name: "Clues", text: "Always true" },
-        { name: "What people say", text: "True, unless they are the thief" },
-        { name: "Taken here", text: "The thief was in this room" },
+        { name: "Rooms marked “Found here”", text: "Show what the killer looks like" },
+        { name: "Other rooms", text: "Show who was somewhere else" },
+        { name: "“I was alone”", text: "Nobody can confirm it, so it could be the killer" },
+        { name: "Faded guests", text: "It cannot be them, and the reason is next to their name" },
       ],
     },
     rules: [
-      { name: "Rooms", text: "One person in each. Next to means on the same floor" },
-      { name: "Putting people in rooms", text: "Helps you think. It is not checked" },
-      { name: "Guesses", text: "Three wrong ones end the game" },
-      { name: "Cases", text: "Get larger as you go" },
+      { name: "Clues", text: "Always true. Nobody lies" },
+      { name: "Days", text: "You have four. Then the road opens and the killer gets away" },
+      { name: "Wrong guesses", text: "End the day at once" },
+      { name: "The story", text: "Saved after every chapter, so you can come back later" },
     ],
   },
 ];
