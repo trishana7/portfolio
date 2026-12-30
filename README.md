@@ -70,7 +70,7 @@ Set `isPlaceholder` to `true` to ask search engines not to list the site.
 ## Colours and fonts
 
 There are four themes: Lilac, Rose, Sage and Ocean. Visitors pick one with the Themes button in the header. Each
-works in light (lamp on) and dark (lamp off), which are in the same menu. All their colours are at the top of `src/app/globals.css`, and the 3D room
+works in light (lamp on) and dark (lamp off), switched with the sun and moon button in the header. All their colours are at the top of `src/app/globals.css`, and the 3D room
 and the games read them from there. To add a theme, copy one of the blocks and add its name in `src/lib/theme.ts`.
 Fonts are set in `src/app/layout.tsx`.
 Each page picks its wall colour and what stands on the desk with

@@ -19,15 +19,10 @@ function save(key: string, value: string) {
 }
 
 /** Light means the lamp is on; dark means it is off. */
-export type Lamp = "light" | "dark";
-
-export function setLamp(lamp: Lamp) {
-  document.documentElement.dataset.theme = lamp;
-  save(LAMP_KEY, lamp);
-}
-
 export function toggleTheme() {
-  setLamp(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+  const { dataset } = document.documentElement;
+  dataset.theme = dataset.theme === "dark" ? "light" : "dark";
+  save(LAMP_KEY, dataset.theme);
 }
 
 export function setPalette(id: PaletteId) {

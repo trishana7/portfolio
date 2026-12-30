@@ -2,23 +2,9 @@
 
 import { useSyncExternalStore } from "react";
 
-import {
-  type Lamp,
-  type PaletteId,
-  palettes,
-  setLamp,
-  setPalette,
-  watchTheme,
-} from "@/lib/theme";
-
-import { MoonIcon, SunIcon } from "./LampIcons";
+import { type PaletteId, palettes, setPalette, watchTheme } from "@/lib/theme";
 
 const MENU = "theme-menu";
-
-const lamps: { id: Lamp; name: string; Icon: typeof SunIcon }[] = [
-  { id: "light", name: "Light", Icon: SunIcon },
-  { id: "dark", name: "Dark", Icon: MoonIcon },
-];
 
 /** The girl at her desk, very small, in the colours of one theme. */
 function Swatch({ palette }: { palette: PaletteId }) {
@@ -53,11 +39,6 @@ export function ThemePicker() {
     watchTheme,
     () => document.documentElement.dataset.palette,
     () => palettes[0].id,
-  );
-  const lamp = useSyncExternalStore(
-    watchTheme,
-    () => document.documentElement.dataset.theme,
-    () => "light",
   );
 
   return (
@@ -97,28 +78,6 @@ export function ThemePicker() {
                 <span className="mt-1.5 block text-center text-sm peer-checked:font-semibold">
                   {name}
                 </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <fieldset className="mt-4 border-t border-line pt-4">
-          <legend className="sr-only">Light or dark</legend>
-          <div className="grid grid-cols-2 gap-3">
-            {lamps.map(({ id, name, Icon }) => (
-              <label
-                key={id}
-                className="relative flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line text-sm outline-offset-2 outline-text has-checked:font-semibold has-checked:outline-2 has-focus-visible:outline-3 has-focus-visible:outline-accent-text"
-              >
-                <input
-                  type="radio"
-                  name="lamp"
-                  value={id}
-                  checked={lamp === id}
-                  onChange={() => setLamp(id)}
-                  className="sr-only"
-                />
-                <Icon className="size-5" />
-                {name}
               </label>
             ))}
           </div>
