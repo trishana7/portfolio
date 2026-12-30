@@ -1,0 +1,365 @@
+"use client";
+
+import { type ReactNode, useEffect, useRef, useState } from "react";
+
+import type { GameSlug } from "@/content/games";
+import { watchTheme } from "@/lib/theme";
+
+import { saveBest, useBest } from "./best-score";
+import { playNotes, unlockSound } from "./sound";
+
+/** What the player is doing right now. */
+export type Input = {
+  /** Keys being held, such as "ArrowLeft". */
+  keys: Set<string>;
+  /** The mouse button or a finger is down on the game. */
+  down: boolean;
+  /** Keys pressed since the last step, even if they are up again. */
+  pressed: Set<string>;
+  /** The mouse button or a finger was let go since the last step. */
+  released: boolean;
+  /** Where the mouse or finger is, from the left of the game world. */
+  x: number | null;
+  /** Presses since the last step, from the keyboard, mouse or a finger. */
+  taps: number;
+};
+
+type World = { width: number; height: number; over: boolean };
+
+/** Everything that makes one game different from another. */
+export type Rules<G extends World, E extends string, S> = {
+  /** The world is this tall, unless it would then be narrower than minWidth. */
+  worldHeight: number;
+  minWidth?: number;
+  /** The keys the game uses. Holding one does not scroll the page. */
+  keys: string[];
+  create: (width: number, height: number) => G;
+  step: (game: G, dt: number, input: Input) => E[];
+  score: (game: G) => number;
+  notes: Partial<Record<E, number[]>>;
+  getScenery: () => S;
+  draw: (ctx: CanvasRenderingContext2D, game: G, scenery: S, font: string) => void;
+};
+
+type Phase = "ready" | "playing" | "paused" | "over";
+
+type CanvasGameProps<G extends World, E extends string, S> = {
+  slug: GameSlug;
+  /** Describes the game for people who cannot see it. */
+  label: string;
+  rules: Rules<G, E, S>;
+  ready: { title: string; body: ReactNode; button: string };
+  resume: string;
+  over: { title: string; body?: ReactNode; button: string };
+  /** What the score counts, as in "12 points". */
+  unit: (score: number) => string;
+  bestLabel?: string;
+  /** Shown at the top right of the game. */
+  status?: ReactNode;
+  /** Called when a game starts, and whenever something happens in it. */
+  onChange?: (game: G) => void;
+};
+
+export function CanvasGame<G extends World, E extends string, S>({
+  slug,
+  label,
+  rules,
+  ready,
+  resume,
+  over,
+  unit,
+  bestLabel = "Best score",
+  status,
+  onChange,
+}: CanvasGameProps<G, E, S>) {
+  const stage = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const game = useRef<G | null>(null);
+  const input = useRef<Input>({
+    keys: new Set(),
+    down: false,
+    pressed: new Set(),
+    released: false,
+    x: null,
+    taps: 0,
+  });
+  // A lifted finger is nowhere, but only once the game has seen where it was.
+  const fingerGone = useRef(false);
+  const mainButton = useRef<HTMLButtonElement>(null);
+  const [phase, setPhase] = useState<Phase>("ready");
+  const [score, setScore] = useState(0);
+  const [newBest, setNewBest] = useState(false);
+  const [sound, setSound] = useState(false);
+  const best = useBest(slug);
+
+  // Keep the canvas sharp and the world as wide as the screen allows.
+  useEffect(() => {
+    const element = canvas.current;
+    const ctx = element?.getContext("2d");
+    if (!element || !ctx) return;
+
+    let scenery = rules.getScenery();
+    function draw() {
+      if (!element || !ctx || !game.current) return;
+      const scale = element.height / game.current.height;
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      rules.draw(ctx, game.current, scenery, getComputedStyle(element).fontFamily);
+    }
+
+    function resize() {
+      if (!element) return;
+      const { width, height } = element.getBoundingClientRect();
+      if (!width || !height) return;
+      const density = Math.min(window.devicePixelRatio || 1, 2);
+      element.width = Math.round(width * density);
+      element.height = Math.round(height * density);
+      const worldHeight = Math.max(
+        rules.worldHeight,
+        ((rules.minWidth ?? 0) * height) / width,
+      );
+      const worldWidth = (width / height) * worldHeight;
+      if (game.current) {
+        game.current.width = worldWidth;
+        game.current.height = worldHeight;
+      } else {
+        game.current = rules.create(worldWidth, worldHeight);
+      }
+      draw();
+    }
+
+    const observer = new ResizeObserver(resize);
+    observer.observe(element);
+    const unwatch = watchTheme(() => {
+      scenery = rules.getScenery();
+      draw();
+    });
+    if (phase !== "playing") {
+      return () => {
+        observer.disconnect();
+        unwatch();
+      };
+    }
+
+    let last = performance.now();
+    let sinceScore = 0;
+    let frame = requestAnimationFrame(function tick(now) {
+      const current = game.current;
+      if (!current) return;
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      const events = rules.step(current, dt, input.current);
+      input.current.taps = 0;
+      input.current.pressed.clear();
+      input.current.released = false;
+      if (fingerGone.current) input.current.x = null;
+      fingerGone.current = false;
+      if (sound) events.forEach((event) => playNotes(rules.notes[event] ?? []));
+      draw();
+
+      sinceScore += dt;
+      const total = rules.score(current);
+      if (events.length > 0 || sinceScore > 0.1) {
+        sinceScore = 0;
+        setScore(total);
+        if (events.length > 0) onChange?.(current);
+      }
+      if (current.over) {
+        setScore(total);
+        setNewBest(total > best);
+        saveBest(slug, total);
+        setPhase("over");
+        return;
+      }
+      frame = requestAnimationFrame(tick);
+    });
+
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      unwatch();
+    };
+  }, [phase, rules, sound, best, slug, onChange]);
+
+  // Controls that only matter during a game.
+  useEffect(() => {
+    if (phase !== "playing") return;
+    const current = input.current;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === "Escape" || event.key === "p" || event.key === "P") {
+        setPhase("paused");
+        return;
+      }
+      // Space on a focused button should still press that button.
+      if (event.target instanceof HTMLButtonElement) return;
+      if (!rules.keys.includes(event.key)) return;
+      event.preventDefault();
+      current.keys.add(event.key);
+      current.x = null;
+      if (event.repeat) return;
+      current.taps += 1;
+      current.pressed.add(event.key);
+    }
+    function onKeyUp(event: KeyboardEvent) {
+      current.keys.delete(event.key);
+    }
+    function lift(event: PointerEvent) {
+      if (current.down && event.type === "pointerup") current.released = true;
+      current.down = false;
+      if (event.pointerType !== "mouse") fingerGone.current = true;
+    }
+    function pause() {
+      setPhase("paused");
+    }
+    function onVisibility() {
+      if (document.hidden) pause();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("pointerup", lift);
+    window.addEventListener("pointercancel", lift);
+    window.addEventListener("blur", pause);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      current.keys.clear();
+      current.down = false;
+      current.pressed.clear();
+      current.released = false;
+      current.x = null;
+      current.taps = 0;
+      fingerGone.current = false;
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("pointerup", lift);
+      window.removeEventListener("pointercancel", lift);
+      window.removeEventListener("blur", pause);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [phase, rules]);
+
+  useEffect(() => {
+    if (phase === "paused") mainButton.current?.focus();
+    if (phase !== "over") return;
+    // A short wait, so a key still held from playing does not restart the game.
+    // Until then, that key does not scroll the page either.
+    const timer = setTimeout(() => mainButton.current?.focus(), 500);
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.target instanceof HTMLButtonElement) return;
+      if (rules.keys.includes(event.key)) event.preventDefault();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [phase, rules]);
+
+  function play() {
+    if (phase !== "paused" && game.current) {
+      game.current = rules.create(game.current.width, game.current.height);
+      setScore(0);
+      setNewBest(false);
+      onChange?.(game.current);
+    }
+    setPhase("playing");
+    stage.current?.focus({ preventScroll: true });
+  }
+
+  function follow(event: React.PointerEvent<HTMLCanvasElement>) {
+    if (!game.current) return;
+    const { left, height } = event.currentTarget.getBoundingClientRect();
+    input.current.x = ((event.clientX - left) / height) * game.current.height;
+  }
+
+  function toggleSound() {
+    if (!sound) unlockSound();
+    setSound(!sound);
+  }
+
+  return (
+    <div>
+      <div
+        ref={stage}
+        tabIndex={-1}
+        className="relative overflow-hidden rounded-2xl outline-none select-none"
+      >
+        <canvas
+          ref={canvas}
+          role="img"
+          aria-label={label}
+          className="block h-[min(34rem,72svh)] min-h-88 w-full touch-none bg-deep [-webkit-touch-callout:none]"
+          onPointerDown={(event) => {
+            if (phase !== "playing" || event.button !== 0) return;
+            input.current.down = true;
+            input.current.taps += 1;
+            fingerGone.current = false;
+            follow(event);
+          }}
+          onPointerMove={(event) => {
+            if (phase === "playing") follow(event);
+          }}
+          onContextMenu={(event) => event.preventDefault()}
+        />
+
+        <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3 sm:p-5">
+          <p className="display text-4xl text-white tabular-nums">
+            <span className="sr-only">Score </span>
+            {score}
+          </p>
+          {status}
+        </div>
+
+        {phase !== "playing" && (
+          <div className="absolute inset-0 grid place-items-center overflow-y-auto bg-night-1/55 p-4">
+            <div
+              data-theme="light"
+              className="field w-full max-w-md rounded-2xl bg-bg p-6 sm:p-8"
+            >
+              <h2 className="text-3xl sm:text-4xl">
+                {phase === "ready" && ready.title}
+                {phase === "paused" && "Paused"}
+                {phase === "over" && over.title}
+              </h2>
+              {phase === "ready" && <p className="mt-3">{ready.body}</p>}
+              {phase === "over" && (
+                <p className="mt-3" role="status">
+                  <strong className="display text-3xl">{score}</strong> {unit(score)}
+                  {newBest ? ", a new best" : ""}. {over.body}
+                </p>
+              )}
+              <button
+                ref={mainButton}
+                type="button"
+                onClick={play}
+                className="button button-primary mt-6 min-w-36"
+              >
+                {phase === "ready" && ready.button}
+                {phase === "paused" && resume}
+                {phase === "over" && over.button}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <p className="text-lg">
+          {bestLabel}: <strong className="tabular-nums">{best}</strong>
+        </p>
+        <div className="flex gap-3">
+          <button
+            type="button"
+            disabled={phase !== "playing"}
+            onClick={() => setPhase("paused")}
+            className="button disabled:pointer-events-none disabled:opacity-50"
+          >
+            Pause
+          </button>
+          <button type="button" onClick={toggleSound} className="button">
+            Sound: {sound ? "on" : "off"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
