@@ -30,6 +30,16 @@ export function box(
   ctx.fill();
 }
 
+/** White text with a dark edge, to read on any background. */
+export function drawLabel(ctx: Ctx, text: string, x: number, y: number) {
+  ctx.strokeStyle = "rgba(30,14,26,.72)";
+  ctx.lineWidth = 4;
+  ctx.lineJoin = "round";
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeText(text, x, y);
+  ctx.fillText(text, x, y);
+}
+
 /** A sewing button, 11 in radius. */
 export function drawButton(ctx: Ctx, color: string, turn: number) {
   ctx.rotate(turn);

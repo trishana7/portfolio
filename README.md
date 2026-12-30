@@ -19,7 +19,7 @@ pnpm lint
 | `/projects` | All projects, each with its own page |
 | `/experience` | Jobs, newest first, and education |
 | `/about` | Bio, services and skills |
-| `/play` | Moth Light, Yarn Bounce, Pagoda and Moon Jar |
+| `/play` | Moth Light, Yarn Bounce, Pagoda, Moon Jar, Last One Standing and Who Took It? |
 | `/contact` | Email, phone and social links |
 
 The menu is in `src/content/pages.ts`.
@@ -28,6 +28,7 @@ The menu is in `src/content/pages.ts`.
 
 The girl, her desk and the cat are real 3D, drawn in the browser with [three.js](https://threejs.org).
 There are no model files: everything is built from code in `src/three`.
+The island in Last One Standing is made the same way, in `src/games/last-one-standing`.
 
 | File | What is in it |
 | --- | --- |
@@ -43,7 +44,7 @@ in `src/components/room` is shown instead. All movement stops for visitors who a
 
 Each game has a folder in `src/games`, with its rules in a separate file from what is drawn on screen.
 Titles and instructions are in `src/content/games.ts`. Moth Light uses your skills from `skills.ts`.
-Best results are saved in the visitor's browser. Moth Light, Yarn Bounce and Pagoda share `CanvasGame.tsx`, which has the
+Best results are saved in the visitor's browser. All but Who Took It? share `CanvasGame.tsx`, which has the
 score, pause, sound and controls.
 
 ## Change your details

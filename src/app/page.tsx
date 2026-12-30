@@ -24,9 +24,9 @@ export default function HomePage() {
         <div className="wrap section">
           <h2 className="section-title">Play something</h2>
           <p className="mt-3 mb-10 max-w-[52ch] text-lg text-muted">
-            Four small games, built into this site.
+            Six small games, built into this site.
           </p>
-          <GameList headingLevel="h3" className="sm:grid-cols-2 lg:grid-cols-4" />
+          <GameList headingLevel="h3" className="sm:grid-cols-2 lg:grid-cols-3" />
         </div>
       </section>
     </>

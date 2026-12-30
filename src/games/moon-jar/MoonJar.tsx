@@ -37,12 +37,6 @@ export function MoonJar() {
       rules={rules}
       ready={{
         title: "There is no moon tonight",
-        body: (
-          <>
-            So make one. Move with the mouse, a finger or the arrow keys, and let
-            go or press <strong>Space</strong> to drop. Two of a kind join.
-          </>
-        ),
         button: "Fill the jar",
       }}
       resume="Keep filling"

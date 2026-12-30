@@ -46,12 +46,6 @@ export function YarnBounce() {
       rules={rules}
       ready={{
         title: "Ready to bounce?",
-        body: (
-          <>
-            The yarn bounces by itself. Steer it with the mouse, a finger, or the{" "}
-            <strong>left</strong> and <strong>right</strong> arrow keys.
-          </>
-        ),
         button: "Bounce",
       }}
       resume="Keep bouncing"

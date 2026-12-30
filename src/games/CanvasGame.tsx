@@ -8,6 +8,11 @@ import { watchTheme } from "@/lib/theme";
 import { saveBest, useBest } from "./best-score";
 import { playNotes, unlockSound } from "./sound";
 
+type Spot = { x: number; y: number };
+
+/** A finger on the game: where it went down, was at the last step, and is now. */
+export type Finger = { from: Spot; last: Spot; to: Spot };
+
 /** What the player is doing right now. */
 export type Input = {
   /** Keys being held, such as "ArrowLeft". */
@@ -20,6 +25,17 @@ export type Input = {
   released: boolean;
   /** Where the mouse or finger is, from the left of the game world. */
   x: number | null;
+  /** The same, from the top. */
+  y: number | null;
+  /** It is a finger, not a mouse. */
+  touch: boolean;
+  fingers: Map<number, Finger>;
+  /** How far the mouse moved since the last step, in pixels of the screen. */
+  moved: Spot;
+  /** The game holds the mouse, so that it can move on forever. */
+  grabbed: boolean;
+  /** Presses of the mouse button or a finger since the last step. */
+  clicks: number;
   /** Presses since the last step, from the keyboard, mouse or a finger. */
   taps: number;
 };
@@ -33,12 +49,17 @@ export type Rules<G extends World, E extends string, S> = {
   minWidth?: number;
   /** The keys the game uses. Holding one does not scroll the page. */
   keys: string[];
+  /** The game draws its own aim, so the mouse arrow is hidden while playing. */
+  hidesPointer?: boolean;
+  /** Whether moving the mouse turns the player now. The game then holds it until Escape. */
+  grabsMouse?: (game: G) => boolean;
   create: (width: number, height: number) => G;
   step: (game: G, dt: number, input: Input) => E[];
   score: (game: G) => number;
   notes: Partial<Record<E, number[]>>;
   getScenery: () => S;
-  draw: (ctx: CanvasRenderingContext2D, game: G, scenery: S, font: string) => void;
+  /** A game can put a picture of its own, such as 3D, into the element behind the canvas. */
+  draw: (ctx: CanvasRenderingContext2D, game: G, scenery: S, font: string, behind: HTMLElement | null) => void;
 };
 
 type Phase = "ready" | "playing" | "paused" | "over";
@@ -48,7 +69,7 @@ type CanvasGameProps<G extends World, E extends string, S> = {
   /** Describes the game for people who cannot see it. */
   label: string;
   rules: Rules<G, E, S>;
-  ready: { title: string; body: ReactNode; button: string };
+  ready: { title: string; button: string };
   resume: string;
   over: { title: string; body?: ReactNode; button: string };
   /** What the score counts, as in "12 points". */
@@ -74,6 +95,7 @@ export function CanvasGame<G extends World, E extends string, S>({
 }: CanvasGameProps<G, E, S>) {
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const behind = useRef<HTMLDivElement>(null);
   const game = useRef<G | null>(null);
   const input = useRef<Input>({
     keys: new Set(),
@@ -81,8 +103,16 @@ export function CanvasGame<G extends World, E extends string, S>({
     pressed: new Set(),
     released: false,
     x: null,
+    y: null,
+    touch: false,
+    fingers: new Map(),
+    moved: { x: 0, y: 0 },
+    grabbed: false,
+    clicks: 0,
     taps: 0,
   });
+  // Browsers only let a game hold the mouse shortly after a click or a key.
+  const mayGrab = useRef(false);
   // A lifted finger is nowhere, but only once the game has seen where it was.
   const fingerGone = useRef(false);
   const mainButton = useRef<HTMLButtonElement>(null);
@@ -103,7 +133,7 @@ export function CanvasGame<G extends World, E extends string, S>({
       if (!element || !ctx || !game.current) return;
       const scale = element.height / game.current.height;
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
-      rules.draw(ctx, game.current, scenery, getComputedStyle(element).fontFamily);
+      rules.draw(ctx, game.current, scenery, getComputedStyle(element).fontFamily, behind.current);
     }
 
     function resize() {
@@ -140,6 +170,18 @@ export function CanvasGame<G extends World, E extends string, S>({
       };
     }
 
+    let stopped = false;
+    function grab() {
+      mayGrab.current = false;
+      if (!element?.requestPointerLock || input.current.touch || !matchMedia("(pointer: fine)").matches) return;
+      // If the browser says no, the mouse still turns the player while it is on the game.
+      Promise.resolve(element.requestPointerLock()).then(
+        () => stopped && document.exitPointerLock(),
+        () => {},
+      );
+    }
+
+    mayGrab.current = true;
     let last = performance.now();
     let sinceScore = 0;
     let frame = requestAnimationFrame(function tick(now) {
@@ -149,10 +191,14 @@ export function CanvasGame<G extends World, E extends string, S>({
       last = now;
       const events = rules.step(current, dt, input.current);
       input.current.taps = 0;
+      input.current.clicks = 0;
+      input.current.moved = { x: 0, y: 0 };
       input.current.pressed.clear();
       input.current.released = false;
-      if (fingerGone.current) input.current.x = null;
+      for (const finger of input.current.fingers.values()) finger.last = finger.to;
+      if (fingerGone.current) input.current.x = input.current.y = null;
       fingerGone.current = false;
+      if (mayGrab.current && rules.grabsMouse?.(current)) grab();
       if (sound) events.forEach((event) => playNotes(rules.notes[event] ?? []));
       draw();
 
@@ -174,6 +220,8 @@ export function CanvasGame<G extends World, E extends string, S>({
     });
 
     return () => {
+      stopped = true;
+      if (document.pointerLockElement === element) document.exitPointerLock();
       cancelAnimationFrame(frame);
       observer.disconnect();
       unwatch();
@@ -195,18 +243,28 @@ export function CanvasGame<G extends World, E extends string, S>({
       if (!rules.keys.includes(event.key)) return;
       event.preventDefault();
       current.keys.add(event.key);
-      current.x = null;
+      if (!game.current || !rules.grabsMouse?.(game.current)) current.x = current.y = null;
       if (event.repeat) return;
       current.taps += 1;
       current.pressed.add(event.key);
     }
     function onKeyUp(event: KeyboardEvent) {
-      current.keys.delete(event.key);
+      // Shift may have been pressed in between, which turns "w" into "W".
+      for (const key of [event.key, event.key.toLowerCase(), event.key.toUpperCase()]) {
+        current.keys.delete(key);
+      }
     }
     function lift(event: PointerEvent) {
       if (current.down && event.type === "pointerup") current.released = true;
       current.down = false;
+      current.fingers.delete(event.pointerId);
       if (event.pointerType !== "mouse") fingerGone.current = true;
+    }
+    function onLock() {
+      const grabbed = document.pointerLockElement !== null && document.pointerLockElement === canvas.current;
+      // Escape gives the mouse back, and the game waits.
+      if (current.grabbed && !grabbed) setPhase("paused");
+      current.grabbed = grabbed;
     }
     function pause() {
       setPhase("paused");
@@ -219,20 +277,26 @@ export function CanvasGame<G extends World, E extends string, S>({
     window.addEventListener("pointerup", lift);
     window.addEventListener("pointercancel", lift);
     window.addEventListener("blur", pause);
+    document.addEventListener("pointerlockchange", onLock);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       current.keys.clear();
       current.down = false;
       current.pressed.clear();
       current.released = false;
-      current.x = null;
+      current.x = current.y = null;
+      current.clicks = 0;
       current.taps = 0;
+      current.fingers.clear();
+      current.moved = { x: 0, y: 0 };
+      current.grabbed = false;
       fingerGone.current = false;
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("pointerup", lift);
       window.removeEventListener("pointercancel", lift);
       window.removeEventListener("blur", pause);
+      document.removeEventListener("pointerlockchange", onLock);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [phase, rules]);
@@ -267,8 +331,19 @@ export function CanvasGame<G extends World, E extends string, S>({
 
   function follow(event: React.PointerEvent<HTMLCanvasElement>) {
     if (!game.current) return;
-    const { left, height } = event.currentTarget.getBoundingClientRect();
-    input.current.x = ((event.clientX - left) / height) * game.current.height;
+    const { current } = input;
+    const { left, top, height } = event.currentTarget.getBoundingClientRect();
+    const x = ((event.clientX - left) / height) * game.current.height;
+    const y = ((event.clientY - top) / height) * game.current.height;
+    Object.assign(current, { x, y, touch: event.pointerType === "touch" });
+    if (current.touch) {
+      const finger = current.fingers.get(event.pointerId);
+      if (finger) finger.to = { x, y };
+      else if (event.type === "pointerdown") current.fingers.set(event.pointerId, { from: { x, y }, last: { x, y }, to: { x, y } });
+    } else {
+      current.moved.x += event.movementX;
+      current.moved.y += event.movementY;
+    }
   }
 
   function toggleSound() {
@@ -281,18 +356,23 @@ export function CanvasGame<G extends World, E extends string, S>({
       <div
         ref={stage}
         tabIndex={-1}
-        className="relative overflow-hidden rounded-2xl outline-none select-none"
+        className="relative overflow-hidden rounded-2xl bg-deep outline-none select-none"
       >
+        <div ref={behind} className="absolute inset-0" />
         <canvas
           ref={canvas}
           role="img"
           aria-label={label}
-          className="block h-[min(34rem,72svh)] min-h-88 w-full touch-none bg-deep [-webkit-touch-callout:none]"
+          className={`relative block h-[min(34rem,72svh)] min-h-88 w-full touch-none [-webkit-touch-callout:none] ${
+            rules.hidesPointer && phase === "playing" ? "cursor-none" : ""
+          }`}
           onPointerDown={(event) => {
             if (phase !== "playing" || event.button !== 0) return;
             input.current.down = true;
+            input.current.clicks += 1;
             input.current.taps += 1;
             fingerGone.current = false;
+            mayGrab.current = !input.current.grabbed;
             follow(event);
           }}
           onPointerMove={(event) => {
@@ -301,7 +381,7 @@ export function CanvasGame<G extends World, E extends string, S>({
           onContextMenu={(event) => event.preventDefault()}
         />
 
-        <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3 sm:p-5">
+        <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3 [text-shadow:0_1px_5px_rgb(30_14_26/0.55)] sm:p-5">
           <p className="display text-4xl text-white tabular-nums">
             <span className="sr-only">Score </span>
             {score}
@@ -320,23 +400,29 @@ export function CanvasGame<G extends World, E extends string, S>({
                 {phase === "paused" && "Paused"}
                 {phase === "over" && over.title}
               </h2>
-              {phase === "ready" && <p className="mt-3">{ready.body}</p>}
               {phase === "over" && (
                 <p className="mt-3" role="status">
                   <strong className="display text-3xl">{score}</strong> {unit(score)}
                   {newBest ? ", a new best" : ""}. {over.body}
                 </p>
               )}
-              <button
-                ref={mainButton}
-                type="button"
-                onClick={play}
-                className="button button-primary mt-6 min-w-36"
-              >
-                {phase === "ready" && ready.button}
-                {phase === "paused" && resume}
-                {phase === "over" && over.button}
-              </button>
+              <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
+                <button
+                  ref={mainButton}
+                  type="button"
+                  onClick={play}
+                  className="button button-primary min-w-36"
+                >
+                  {phase === "ready" && ready.button}
+                  {phase === "paused" && resume}
+                  {phase === "over" && over.button}
+                </button>
+                {phase !== "over" && (
+                  <a href="#how-to-play" className="link">
+                    How to play
+                  </a>
+                )}
+              </div>
             </div>
           </div>
         )}

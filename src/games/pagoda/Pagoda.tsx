@@ -29,12 +29,6 @@ export function Pagoda() {
       rules={rules}
       ready={{
         title: "Ready to build?",
-        body: (
-          <>
-            Press <strong>Space</strong>, click or tap to drop each floor. Line it
-            up with the one below.
-          </>
-        ),
         button: "Build",
       }}
       resume="Keep building"

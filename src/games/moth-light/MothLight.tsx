@@ -57,12 +57,6 @@ export function MothLight({ skills }: { skills: string[] }) {
         onChange={onChange}
         ready={{
           title: "Ready to fly?",
-          body: (
-            <>
-              Hold <strong>Space</strong>, or press and hold the screen, to climb.
-              Let go to drop.
-            </>
-          ),
           button: "Fly",
         }}
         resume="Keep flying"
