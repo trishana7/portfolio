@@ -28,9 +28,18 @@ export type Service = { title: string; body: string };
 export type Education = {
   degree: string;
   school: string;
-  location: string;
-  /** The year it was finished, as "YYYY". */
-  year: string;
+  location?: string;
+  /** "YYYY" */
+  start: string;
+  /** "YYYY" */
+  end: string;
+};
+
+export type Training = {
+  title: string;
+  provider: string;
+  /** "YYYY-MM" */
+  date: string;
 };
 
 export type Job = {
@@ -46,7 +55,7 @@ export type Job = {
   stack: string[];
 };
 
-export type SketchName = "timesheet" | "candidates" | "cases" | "clients";
+export type SketchName = "banking" | "security" | "timesheet" | "candidates" | "cases" | "clients" | "employees";
 
 export type ProjectCover =
   | { kind: "sketch"; name: SketchName }

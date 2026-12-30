@@ -10,7 +10,7 @@ export default function ProjectsPage() {
   return (
     <>
       <PageHeader title="Projects" tone="warm" scene="work">
-        <p>Three professional projects and one of my own. Pick one to read more.</p>
+        <p>Six professional projects and one of my own. Pick one to read more.</p>
       </PageHeader>
       <div className="wrap section">
         <ProjectList projects={projects} />

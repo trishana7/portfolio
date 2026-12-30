@@ -3,6 +3,81 @@ import type { Project } from "./types";
 // The order here is the order on the site. The first two are on the home page.
 export const projects: Project[] = [
   {
+    slug: "core-banking-system",
+    title: "Core Banking System",
+    summary: "The web app for a core banking system, made of separate frontends that work as one.",
+    kind: "Professional",
+    role: "Mid-Level Frontend Developer at Ureka Systems",
+    years: "2026",
+    stack: ["React", "TypeScript", "Vite", "Module Federation", "React Query", "Zod"],
+    cover: { kind: "sketch", name: "banking" },
+    overview:
+      "The Core Banking System (CBS) at Ureka Systems is built from micro-frontends. One main application hosts several smaller ones, each for its own part of the bank, and they all share the same libraries. I work on both the screens and the shared code.",
+    sections: [
+      {
+        title: "My work at Ureka Systems",
+        points: [
+          {
+            title: "More than 30 setup screens",
+            body: "They cover areas such as KYC (know your customer), risk grades, security, addresses, banks and branches. I built them across six applications, with tests.",
+          },
+          {
+            title: "A table for every application",
+            body: "I rebuilt the shared data table, with filters, sorting, a fullscreen view and columns that can be moved or hidden. I also added a tree view for data with levels.",
+          },
+          {
+            title: "Connected to the backend",
+            body: "I connected setup screens to the backend APIs, including the steps to submit a change and have it approved. Mock APIs let me build and test before the real ones were ready.",
+          },
+          {
+            title: "Lists that work the same way",
+            body: "I made paging, sorting and search consistent on 15 screens, and moved the code they have in common into shared hooks.",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "siem-product-page",
+    title: "SIEM Product Page",
+    summary: "The page that introduces µSIEM, a security platform, on the Ureka Systems website.",
+    kind: "Professional",
+    role: "Mid-Level Frontend Developer at Ureka Systems",
+    years: "2026",
+    stack: ["Next.js", "Tailwind CSS"],
+    cover: { kind: "sketch", name: "security" },
+    overview:
+      "µSIEM is a security platform from Ureka Systems that gathers logs, alerts and incidents in one place. This page explains it to the banks, companies and public offices that might use it.",
+    sections: [
+      {
+        title: "My work at Ureka Systems",
+        body: "I did the full frontend integration of the page with Next.js.",
+      },
+      {
+        title: "What is on the page",
+        points: [
+          {
+            title: "A first look",
+            body: "The page opens with a dashboard of security events, the latest threats and a risk score.",
+          },
+          {
+            title: "How it fits together",
+            body: "A diagram shows servers, networks and cloud platforms going into µSIEM, and alerts and reports coming out.",
+          },
+          {
+            title: "The details",
+            body: "Cards cover what it does, how it helps and which industries it suits. Common questions open when they are pressed.",
+          },
+          {
+            title: "A way to get in touch",
+            body: "Visitors can ask for a demo with a short form.",
+          },
+        ],
+      },
+    ],
+    liveUrl: "https://urekasystems.com/products/siem",
+  },
+  {
     slug: "clickbooks",
     title: "ClickBooks",
     summary: "Sends the time a team tracks in ClickUp straight into QuickBooks, ready to invoice.",
@@ -116,7 +191,7 @@ export const projects: Project[] = [
     summary: "Customer management software for legal services, from divorce to immigration and injury cases.",
     kind: "Professional",
     role: "Application Developer II at ConvergeStack",
-    stack: ["Vue.js", "Java", "Spring", "AWS"],
+    stack: ["Vue.js", "Java", "Spring Boot", "AWS"],
     cover: { kind: "sketch", name: "cases" },
     overview:
       "Customer resource management software tailored for legal services. It covers case types such as divorce, immigration and injury. I worked on it from the very start through to production.",
@@ -134,11 +209,11 @@ export const projects: Project[] = [
           },
           {
             title: "Backend services and APIs",
-            body: "I built and maintained services with Java and Spring, and the REST APIs that connect them to the frontend.",
+            body: "I built and maintained services with Java and Spring Boot, and the REST APIs that connect them to the frontend.",
           },
           {
             title: "Running on AWS",
-            body: "I used EC2, Lambda, RDS and Elastic Beanstalk to deploy and scale applications.",
+            body: "I used EC2, Lambda, RDS, S3 and Elastic Beanstalk to deploy and scale applications.",
           },
           {
             title: "Support after release",
@@ -154,10 +229,10 @@ export const projects: Project[] = [
     summary: "A CRM that helps education and migration consultants worldwide run their business.",
     kind: "Professional",
     role: "Associate Software Engineer at Globaly Hub",
-    stack: ["Java", "SQL", "JavaScript"],
+    stack: ["Java", "Vue.js", "JavaScript", "SQL"],
     cover: { kind: "sketch", name: "clients" },
     overview:
-      "Agentcis is a CRM for education and migration consultants, the people who help students and families apply to study or live abroad. Its makers say more than 3,000 agents use it worldwide. I focused on the backend, using Java and SQL optimization.",
+      "Agentcis is a CRM for education and migration consultants, the people who help students and families apply to study or live abroad. Its makers say more than 3,000 agents use it worldwide. I developed CRM modules and backend features for it.",
     sections: [
       {
         title: "What it does",
@@ -184,20 +259,51 @@ export const projects: Project[] = [
         title: "My work at Globaly Hub",
         points: [
           {
-            title: "Backend features",
-            body: "I developed CRM features in Java, and wrote and optimized the SQL queries and joins behind them.",
+            title: "CRM modules",
+            body: "I developed modules and backend features with Java, JavaScript and Vue.js, and worked on the SQL queries and joins behind them.",
           },
           {
-            title: "Frontend updates",
-            body: "I helped with changes to the interface in JavaScript.",
+            title: "Responsive interface",
+            body: "I built interface components that adapt to the screen with HTML and CSS.",
           },
           {
             title: "Stable releases",
-            body: "I debugged issues in development and testing, supported QA and fixed the defects they reported.",
+            body: "I debugged issues in testing and production, supported QA and fixed the defects they reported.",
           },
         ],
       },
     ],
     liveUrl: "https://agentcis.com/",
+  },
+  {
+    slug: "employee-record-management",
+    title: "Employee Record Management",
+    summary: "A responsive interface for managing employee profiles and records.",
+    kind: "Professional",
+    role: "Software Engineer Intern at Globaly Hub",
+    years: "2022",
+    stack: ["Vue.js", "Tailwind CSS", "JavaScript", "Docker"],
+    cover: { kind: "sketch", name: "employees" },
+    overview:
+      "A web interface for managing employee profiles and records. I worked on it during my internship at Globaly Hub, where I then became an Associate Software Engineer.",
+    sections: [
+      {
+        title: "My work at Globaly Hub",
+        points: [
+          {
+            title: "From design to components",
+            body: "I turned UI/UX designs into reusable components for employee profiles and records, with Vue.js and Tailwind CSS.",
+          },
+          {
+            title: "Real employee data",
+            body: "I worked with the backend developers to connect the APIs for employee data and real-time updates.",
+          },
+          {
+            title: "Every modern browser",
+            body: "I fixed interface bugs and made sure it worked across modern browsers.",
+          },
+        ],
+      },
+    ],
   },
 ];

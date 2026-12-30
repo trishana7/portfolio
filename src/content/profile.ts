@@ -7,10 +7,10 @@ export const profile: Profile = {
   role: "Full stack developer",
   headline: "Hi, I’m Trishana Rai.",
   intro:
-    "Full stack developer with 3+ years of experience in Java, Spring and modern JavaScript.",
+    "Full stack developer with 4+ years of experience in Java, Spring Boot, React and Vue.js.",
   about: [
-    "I work on both sides of a web app: Java, Spring and REST APIs at the back, and React, Next.js and Vue.js at the front. I have taken features all the way from design to production support, deploying them on AWS.",
-    "I also look after systems once they are live, which means reading logs, tracing problems and removing performance bottlenecks. I care about clean code, performance and reliable user experiences. I speak Nepali, English and Hindi.",
+    "I work on both sides of a web app: Java, Spring Boot and REST APIs at the back, and React, TypeScript and Vue.js at the front. Today I build screens for a micro-frontend Core Banking System at Ureka Systems.",
+    "Before that, I took features from design to AWS deployment and production support at ConvergeStack, and went from intern to Associate Software Engineer at Globaly Hub. I care about clean code, performance and reliable user experiences. I speak Nepali, English and Hindi.",
   ],
   location: "Kathmandu, Nepal",
   email: "trishanarai7@gmail.com",

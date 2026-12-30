@@ -48,11 +48,149 @@ export function ProjectVisual({
 // Drawn for a 640 x 400 frame. Covers are cropped, so keep content about
 // 70 units away from the edges.
 const sketches: Record<SketchName, ReactNode> = {
+  banking: <Banking />,
+  security: <Security />,
   timesheet: <Timesheet />,
   candidates: <Candidates />,
   cases: <Cases />,
   clients: <Clients />,
+  employees: <Employees />,
 };
+
+/** A customer's KYC checks lead to a risk grade. */
+function Banking() {
+  const grades = [
+    { label: "Low", y: 70, width: 46 },
+    { label: "Medium", y: 122, width: 92 },
+    { label: "High", y: 174, width: 138 },
+  ];
+  return (
+    <>
+      <path
+        d="M290 200H362"
+        className="stroke-tint"
+        strokeWidth="4"
+        strokeDasharray="2 11"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <g transform="translate(76 76)">
+        <rect width="214" height="248" rx="12" className="fill-surface stroke-line" />
+        <Person x={46} y={48} size={24} strong />
+        <text x="84" y="56" className="fill-text" fontSize="22" fontWeight="600">KYC</text>
+        {[106, 152, 198].map((y, i) => (
+          <g key={y}>
+            <circle
+              cx="38"
+              cy={y}
+              r="13"
+              className={i < 2 ? "fill-accent" : "fill-none stroke-tint"}
+              strokeWidth="2.5"
+            />
+            {i < 2 && (
+              <path
+                d={`m32 ${y} 4.5 4.5 8-9`}
+                className="stroke-on-accent"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+              />
+            )}
+            <rect x="66" y={y - 5} width={[116, 88, 102][i]} height="10" rx="5" className="fill-line" />
+          </g>
+        ))}
+      </g>
+      <g transform="translate(374 76)">
+        <rect width="190" height="248" rx="12" className="fill-raised stroke-line" />
+        <text x="26" y="42" className="fill-text" fontSize="21" fontWeight="600">Risk grade</text>
+        {grades.map(({ label, y, width }, i) => (
+          <g key={label}>
+            <text x="26" y={y + 14} className={i === 0 ? "fill-text" : "fill-muted"} fontSize="17" fontWeight={i === 0 ? 600 : 400}>
+              {label}
+            </text>
+            <rect x="26" y={y + 24} width="138" height="10" rx="5" className="fill-line" />
+            <rect x="26" y={y + 24} width={width} height="10" rx="5" className={i === 0 ? "fill-accent" : "fill-muted"} />
+          </g>
+        ))}
+      </g>
+    </>
+  );
+}
+
+/** A card for each employee, with one of them open for a change. */
+function Employees() {
+  return [0, 1, 2, 3, 4, 5].map((i) => {
+    const open = i === 1;
+    return (
+      <g key={i} transform={`translate(${76 + (i % 3) * 168} ${i < 3 ? 72 : 208})`}>
+        <rect width="152" height="120" rx="12" className={`${open ? "fill-raised" : "fill-surface"} stroke-line`} />
+        <Person x={76} y={42} size={24} strong={open} />
+        <rect x={[38, 28, 34, 42, 32, 36][i]} y="80" width={152 - 2 * [38, 28, 34, 42, 32, 36][i]} height="10" rx="5" className={open ? "fill-text" : "fill-muted"} />
+        <rect x="48" y="98" width="56" height="8" rx="4" className="fill-line" />
+        {open && (
+          <g transform="translate(142 10)">
+            <circle r="19" className="fill-accent" />
+            <path
+              d="m-7 7 1.5-5.5 8-8 4 4-8 8Z"
+              className="fill-on-accent stroke-on-accent"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+          </g>
+        )}
+      </g>
+    );
+  });
+}
+
+/** A dashboard of events and threats, with a shield to keep watch. */
+function Security() {
+  return (
+    <g transform="translate(76 68)">
+      <rect width="488" height="264" rx="12" className="fill-raised stroke-line" />
+      {[24, 42, 60].map((x) => (
+        <circle key={x} cx={x} cy="22" r="5" className="fill-line" />
+      ))}
+      <rect x="18" y="42" width="276" height="204" rx="10" className="fill-surface" />
+      <text x="36" y="74" className="fill-text" fontSize="19" fontWeight="600">Events</text>
+      <path d="M36 128H276M36 172H276M36 216H276" className="stroke-line" strokeWidth="1.5" />
+      <path
+        d="M36 206C66 202 76 178 104 182S144 148 172 152 212 108 238 106 262 98 276 92V216H36Z"
+        className="fill-accent"
+        opacity=".22"
+      />
+      <path
+        d="M36 206C66 202 76 178 104 182S144 148 172 152 212 108 238 106 262 98 276 92"
+        className="stroke-accent"
+        strokeWidth="4"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <rect x="308" y="42" width="162" height="204" rx="10" className="fill-surface" />
+      <text x="326" y="74" className="fill-text" fontSize="19" fontWeight="600">Threats</text>
+      {[98, 130, 162].map((y, i) => (
+        <g key={y}>
+          <circle cx="331" cy={y + 5} r="5" className="fill-accent" />
+          <rect x="344" y={y} width={[62, 48, 56][i]} height="10" rx="5" className="fill-muted" />
+          <rect x="422" y={y - 3} width="32" height="16" rx="8" className={i === 0 ? "fill-accent" : "fill-line"} />
+        </g>
+      ))}
+      <g transform="translate(446 230)">
+        <circle r="36" className="fill-accent" />
+        <path d="M0-20 16-14V0C16 10 8 17 0 20-8 17-16 10-16 0V-14Z" className="fill-on-accent" />
+        <path
+          d="m-7 0 5 5 9-10"
+          className="stroke-accent"
+          strokeWidth="4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+      </g>
+    </g>
+  );
+}
 
 /** Tracked hours on the left become lines on an invoice. */
 function Timesheet() {
