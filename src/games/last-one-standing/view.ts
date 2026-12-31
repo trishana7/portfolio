@@ -1,7 +1,9 @@
 // Where the camera of Last One Standing is and what it looks at. It is plain
 // arithmetic, so the rules can use it too: you hit what is in the crosshair.
+import { type Eye as LookFrom, type Spot, toScreen } from "../eye";
+import { crossRound } from "../walls";
 import { BODY, DROP_TIME, type Fighter, type Game, guns } from "./engine";
-import { canSee, crossRound, crossSolid, crossWall, inBush, type Point } from "./map";
+import { canSee, crossSolid, crossWall, inBush } from "./map";
 
 /** Heights above the ground. */
 export const EYES = 60;
@@ -18,13 +20,8 @@ const ABOVE = 15;
 const FAR = 1300;
 const SKY = 760;
 
-export type Spot = Point & { z: number };
-export type Eye = Spot & {
-  /** The way it looks: around, where 0 is east, and up. */
-  face: number;
-  pitch: number;
-  /** How much it sees from top to bottom, in radians. */
-  angle: number;
+export type { Spot };
+export type Eye = LookFrom & {
   /** How far it is from you. */
   away: number;
 };
@@ -126,23 +123,4 @@ export function aimOf(game: Game, eye: Eye): Spot & { rival?: number } {
   }
   const along = start + first;
   return { x: eye.x + dx * along, y: eye.y + dy * along, z: eye.z + dz * along };
-}
-
-/** Where something is on the screen, or nothing if it is behind the camera. */
-export function toScreen(eye: Eye, spot: Spot, width: number, height: number) {
-  const x = spot.x - eye.x;
-  const y = spot.y - eye.y;
-  const z = spot.z - eye.z;
-  const cos = Math.cos(eye.face);
-  const sin = Math.sin(eye.face);
-  const flat = x * cos + y * sin;
-  const depth = flat * Math.cos(eye.pitch) + z * Math.sin(eye.pitch);
-  if (depth < 8) return undefined;
-  const size = height / 2 / Math.tan(eye.angle / 2) / depth;
-  return {
-    x: width / 2 + (y * cos - x * sin) * size,
-    y: height / 2 - (z * Math.cos(eye.pitch) - flat * Math.sin(eye.pitch)) * size,
-    size,
-    depth,
-  };
 }

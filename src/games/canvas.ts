@@ -2,11 +2,21 @@ import { cityPaths, ridgePath } from "@/lib/landscape";
 import { seededRandom } from "@/lib/random";
 import { readPalette } from "@/lib/theme";
 
+import { STICK, type Steering } from "./steer";
+
 export type Ctx = CanvasRenderingContext2D;
 
 export const MOON = "#fff0cf";
 export const LAMP = "#ffd68a";
 export const INK = "#4b2b33";
+
+/** Mixes two colours such as "#ff8800" or "rgb(255, 136, 0)". */
+export function mix(a: string, b: string, share: number) {
+  const part = (color: string, i: number) =>
+    color.startsWith("#") ? parseInt(color.slice(1 + i * 2, 3 + i * 2), 16) : Number(color.match(/[\d.]+/g)?.[i]);
+  const parts = [0, 1, 2].map((i) => Math.round(part(a, i) * (1 - share) + part(b, i) * share));
+  return `rgb(${parts.join()})`;
+}
 
 export function disc(ctx: Ctx, color: string, x: number, y: number, r: number) {
   ctx.fillStyle = color;
@@ -38,6 +48,40 @@ export function drawLabel(ctx: Ctx, text: string, x: number, y: number) {
   ctx.fillStyle = "#ffffff";
   ctx.strokeText(text, x, y);
   ctx.fillText(text, x, y);
+}
+
+/** Keys to press and what they do, in a dark box around this place. */
+export function drawKeys(ctx: Ctx, { keys, text }: { keys: string[]; text: string }, middle: number, y: number, font: string) {
+  ctx.font = `600 19px ${font}`;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  const caps = keys.map((name) => ({ name, wide: Math.max(34, ctx.measureText(name).width + 20) }));
+  const wide = caps.reduce((sum, cap) => sum + cap.wide + 6, 0) + ctx.measureText(text).width + 38;
+  let x = middle - wide / 2;
+  box(ctx, "rgba(30,14,26,.78)", x, y - 27, wide, 54, 16);
+  x += 14;
+  for (const { name, wide: cap } of caps) {
+    box(ctx, "#b9a3ab", x, y - 15, cap, 34, 8);
+    box(ctx, "#fff6f1", x, y - 17, cap, 32, 8);
+    ctx.fillStyle = "#2b1a22";
+    ctx.textAlign = "center";
+    ctx.fillText(name, x + cap / 2, y);
+    x += cap + 6;
+  }
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(text, x + 6, y);
+}
+
+/** Shows where the left thumb steers. */
+export function drawStick(ctx: Ctx, { from, to }: NonNullable<Steering["stick"]>) {
+  const away = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+  const far = Math.min(away, STICK) / away;
+  ctx.globalAlpha = 0.25;
+  disc(ctx, "#ffffff", from.x, from.y, 50);
+  ctx.globalAlpha = 0.7;
+  disc(ctx, "#ffffff", from.x + (to.x - from.x) * far, from.y + (to.y - from.y) * far, 22);
+  ctx.globalAlpha = 1;
 }
 
 /** A sewing button, 11 in radius. */

@@ -1,7 +1,9 @@
 // The rules of Last One Standing. No drawing and no browser APIs in here.
+import { toScreen } from "../eye";
+import type { Steering } from "../steer";
+import { crossRound } from "../walls";
 import {
   canSee,
-  crossRound,
   crossSolid,
   freeSpot,
   houses,
@@ -13,7 +15,7 @@ import {
   places,
   type Point,
 } from "./map";
-import { aimOf, CHEST, eyeOf, fallHeight, GUN, isHidden, roomBehind, type Spot, TALL, toScreen } from "./view";
+import { aimOf, CHEST, eyeOf, fallHeight, GUN, isHidden, roomBehind, type Spot, TALL } from "./view";
 
 export const WORLD_HEIGHT = 680;
 export const MAX_LIVES = 3;
@@ -153,8 +155,7 @@ export type Game = {
   /** How far back the camera is, from 0 to 1. It comes closer near trees. */
   back: number;
   touch: boolean;
-  /** The left thumb: where it went down, and where it is now. */
-  stick?: { from: Point; to: Point };
+  stick?: Steering["stick"];
   /** Seconds since you last hit someone. */
   struck: number;
   /** The rival in your crosshair, and which way they were. */
@@ -177,15 +178,7 @@ export type Game = {
   random: () => number;
 };
 
-export type Controls = {
-  /** Which way to walk, each from -1 to 1. */
-  ahead: number;
-  across: number;
-  /** The keys that turn, from -1 to 1. */
-  turn: number;
-  /** How far the mouse or a finger turned you, in radians. */
-  lookX: number;
-  lookY: number;
+export type Controls = Steering & {
   /** Where the mouse or finger is on the screen, or null. Only for maps. */
   point: Point | null;
   clicked: boolean;
@@ -195,7 +188,6 @@ export type Controls = {
   shoot: boolean;
   /** Playing with fingers, which also shoots by itself. */
   touch: boolean;
-  stick?: { from: Point; to: Point };
   map: boolean;
   view: boolean;
 };

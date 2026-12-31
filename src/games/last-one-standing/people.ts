@@ -1,33 +1,22 @@
 // You and your rivals in 3D, and what they carry.
 import * as THREE from "three";
 
-import { add, ease, fuse, group, type Vec } from "@/three/shapes";
+import { add, ease, fuse, group, limb, type Vec } from "@/three/shapes";
 
 import { LAMP } from "../canvas";
+import type { Paints } from "../paints";
 import type { Fighter, GunName } from "./engine";
-import type { Paints } from "./paints";
-import { DANGER } from "./scenery";
+import { DANGER, type Scenery } from "./scenery";
 
 const HAIR = ["#4a2b2c", "#2b1a22", "#6b3d2a", "#3a3340", "#8a5a3a"];
 const SKIN = ["#f0bf9d", "#c98d66", "#e3aa82", "#a86f4d"];
 const TROUSERS = ["#4d4560", "#5b4a3f", "#3e4c5c", "#5d5347"];
 const METAL = "#2c2733";
-const UP = new THREE.Vector3(0, 1, 0);
 const HIPS = 31;
 const SHOULDERS = 50;
 
-/** A straight, round piece between two points. */
-function limb(parent: THREE.Object3D, from: Vec, to: Vec, thick: number, material: THREE.Material) {
-  const start = new THREE.Vector3(...from);
-  const way = new THREE.Vector3(...to).sub(start);
-  const mesh = add(parent, new THREE.CapsuleGeometry(thick, way.length(), 4, 10), material, {
-    at: start.addScaledVector(way, 0.5).toArray(),
-  });
-  mesh.quaternion.setFromUnitVectors(UP, way.normalize());
-}
-
 /** A gun that points along +x, held at its origin. */
-export function createGun(paints: Paints, kind: GunName) {
+export function createGun(paints: Paints<Scenery>, kind: GunName) {
   const gun = new THREE.Group();
   const metal = paints.plain(METAL);
   const part = (size: Vec, at: Vec, material = metal) => add(gun, new THREE.BoxGeometry(...size), material, { at });
@@ -59,7 +48,7 @@ export function createGun(paints: Paints, kind: GunName) {
 const ENDS: Record<GunName, number> = { pistol: 12, shotgun: 29, rifle: 30 };
 
 /** All three guns at one place, with only the right one showing. */
-export function createGuns(paints: Paints, parent: THREE.Object3D, at: Vec) {
+export function createGuns(paints: Paints<Scenery>, parent: THREE.Object3D, at: Vec) {
   const holder = group(parent, at);
   const guns = (["pistol", "shotgun", "rifle"] as const).map((kind) => {
     const gun = createGun(paints, kind);
@@ -79,7 +68,7 @@ export function createGuns(paints: Paints, parent: THREE.Object3D, at: Vec) {
 }
 
 /** Your arms and gun, as you see them through your own eyes. They point along +x. */
-export function createHands(paints: Paints) {
+export function createHands(paints: Paints<Scenery>) {
   const root = new THREE.Group();
   const skin = paints.plain(SKIN[0]);
   const coat = paints.matt((p) => p.you);
@@ -102,7 +91,7 @@ export function createHands(paints: Paints) {
 }
 
 /** Someone who stands on the ground and looks along +x. */
-export function createPerson(paints: Paints, id: number) {
+export function createPerson(paints: Paints<Scenery>, id: number) {
   const yours = id === 0;
   const root = new THREE.Group();
   const skin = paints.plain(yours ? SKIN[0] : SKIN[id % SKIN.length]);
@@ -197,7 +186,7 @@ export function createPerson(paints: Paints, id: number) {
 }
 
 /** What lies on the ground: a gun on a crate, or a box with health. */
-export function createLoot(paints: Paints, kind: "shotgun" | "rifle" | "health") {
+export function createLoot(paints: Paints<Scenery>, kind: "shotgun" | "rifle" | "health") {
   const root = new THREE.Group();
   const item = group(root, [0, 24, 0]);
   if (kind === "health") {
@@ -221,7 +210,7 @@ export function createLoot(paints: Paints, kind: "shotgun" | "rifle" | "health")
 }
 
 /** The parachute, which hangs above you on the way down. */
-export function createParachute(paints: Paints) {
+export function createParachute(paints: Paints<Scenery>) {
   const root = new THREE.Group();
   const panels = 12;
   const cloths = [paints.matt((p) => p.wall, { side: THREE.DoubleSide }), paints.matt((p) => p.you, { side: THREE.DoubleSide })];

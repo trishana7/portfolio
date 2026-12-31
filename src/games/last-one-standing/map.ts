@@ -1,7 +1,9 @@
 // The island of Last One Standing, seen from above. No drawing in here.
 import { seededRandom } from "@/lib/random";
 
-export type Point = { x: number; y: number };
+import { crossRect, crossRound, insideRect, leaveRect, leaveRound, type Point, type Round, type Wall } from "../walls";
+
+export type { Point, Round };
 
 /** The map is a square this wide. */
 export const MAP = 2400;
@@ -10,8 +12,6 @@ export const SHORE = 110;
 export const CORNER = 420;
 
 export type House = { x: number; y: number; w: number; h: number; roof: number };
-export type Wall = { x: number; y: number; w: number; h: number };
-export type Round = { x: number; y: number; r: number };
 export type Place = Round & { name: string };
 
 export const places: Place[] = [
@@ -85,12 +85,6 @@ export const paths: Point[][] = [
   [{ x: 1200, y: 1180 }, { x: 560, y: 1190 }, { x: 330, y: 1500 }, { x: 330, y: 1760 }],
   [{ x: 1860, y: 1190 }, { x: 1860, y: 2190 }],
 ];
-
-function insideRect(p: Point, rect: Wall, gap: number) {
-  const x = Math.max(rect.x, Math.min(rect.x + rect.w, p.x));
-  const y = Math.max(rect.y, Math.min(rect.y + rect.h, p.y));
-  return Math.hypot(p.x - x, p.y - y) < gap;
-}
 
 const nearRound = (p: Point, round: Round, gap: number) =>
   Math.hypot(p.x - round.x, p.y - round.y) < round.r + gap;
@@ -195,70 +189,11 @@ export function keepOut(spot: Point, r: number) {
 }
 
 function pushOut(spot: Point, r: number) {
-  for (const rect of rects) {
-    const x = Math.max(rect.x, Math.min(rect.x + rect.w, spot.x));
-    const y = Math.max(rect.y, Math.min(rect.y + rect.h, spot.y));
-    const dx = spot.x - x;
-    const dy = spot.y - y;
-    const away = Math.hypot(dx, dy);
-    if (away >= r) continue;
-    if (away > 0) {
-      spot.x = x + (dx / away) * r;
-      spot.y = y + (dy / away) * r;
-      continue;
-    }
-    // Right inside: leave by the nearest side.
-    const sides = [spot.x - rect.x, rect.x + rect.w - spot.x, spot.y - rect.y, rect.y + rect.h - spot.y];
-    const side = sides.indexOf(Math.min(...sides));
-    if (side === 0) spot.x = rect.x - r;
-    else if (side === 1) spot.x = rect.x + rect.w + r;
-    else if (side === 2) spot.y = rect.y - r;
-    else spot.y = rect.y + rect.h + r;
-  }
-  for (const round of walkRounds) {
-    const dx = spot.x - round.x;
-    const dy = spot.y - round.y;
-    const away = Math.hypot(dx, dy) || 0.01;
-    if (away >= r + round.r) continue;
-    spot.x = round.x + (dx / away) * (r + round.r);
-    spot.y = round.y + (dy / away) * (r + round.r);
-  }
+  for (const rect of rects) leaveRect(spot, rect, r);
+  for (const round of walkRounds) leaveRound(spot, round, r);
   const land = toLand(spot.x, spot.y, r);
   spot.x = land.x;
   spot.y = land.y;
-}
-
-/** How far along a line it first enters a circle, from 0 to 1, or Infinity. */
-export function crossRound(from: Point, dx: number, dy: number, round: Round) {
-  const fx = from.x - round.x;
-  const fy = from.y - round.y;
-  const a = dx * dx + dy * dy;
-  const b = fx * dx + fy * dy;
-  const c = fx * fx + fy * fy - round.r * round.r;
-  if (c <= 0) return 0;
-  const root = b * b - a * c;
-  if (a === 0 || root < 0) return Infinity;
-  const t = (-b - Math.sqrt(root)) / a;
-  return t >= 0 && t <= 1 ? t : Infinity;
-}
-
-function crossRect(from: Point, dx: number, dy: number, rect: Wall) {
-  let enter = 0;
-  let leave = 1;
-  for (const [start, step, low, high] of [
-    [from.x, dx, rect.x, rect.x + rect.w],
-    [from.y, dy, rect.y, rect.y + rect.h],
-  ]) {
-    if (step === 0) {
-      if (start < low || start > high) return Infinity;
-      continue;
-    }
-    const a = (low - start) / step;
-    const b = (high - start) / step;
-    enter = Math.max(enter, Math.min(a, b));
-    leave = Math.min(leave, Math.max(a, b));
-  }
-  return enter <= leave ? enter : Infinity;
 }
 
 /** How far along a line the first house or wall is. */

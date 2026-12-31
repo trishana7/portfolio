@@ -7,6 +7,7 @@ import { ridgePath } from "@/lib/landscape";
 import { add, fuse, group, type Vec } from "@/three/shapes";
 
 import { LAMP, MOON } from "../canvas";
+import type { Paints } from "../paints";
 import {
   bushes,
   flowers,
@@ -22,7 +23,6 @@ import {
   trees,
   walls,
 } from "./map";
-import type { Paints } from "./paints";
 import { drawGround, GOLD, type Scenery } from "./scenery";
 
 const WALL = 92;
@@ -72,7 +72,7 @@ function hip(bottom: number, top: number, rise: number) {
   return new THREE.CylinderGeometry(top * Math.SQRT1_2, bottom * Math.SQRT1_2, rise, 4, 1).rotateY(Math.PI / 4);
 }
 
-export function createIsland(paints: Paints) {
+export function createIsland(paints: Paints<Scenery>) {
   const root = new THREE.Group();
   const still = group(root);
 

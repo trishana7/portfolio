@@ -87,6 +87,18 @@ export function fuse(root: THREE.Object3D, { moving = [], glass = false }: FuseO
   }
 }
 
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** A straight, round piece between two points. */
+export function limb(parent: THREE.Object3D, from: Vec, to: Vec, thick: number, material: THREE.Material) {
+  const start = new THREE.Vector3(...from);
+  const way = new THREE.Vector3(...to).sub(start);
+  const mesh = add(parent, new THREE.CapsuleGeometry(thick, way.length(), 4, 10), material, {
+    at: start.addScaledVector(way, 0.5).toArray(),
+  });
+  mesh.quaternion.setFromUnitVectors(UP, way.normalize());
+}
+
 export function ball(radius: number, detail = 32) {
   return new THREE.SphereGeometry(radius, detail, Math.round(detail * 0.75));
 }

@@ -1,18 +1,11 @@
 // The colours of Last One Standing, and the island seen from above for its maps.
 import { readPalette } from "@/lib/theme";
 
-import { box, type Ctx, disc, getSky } from "../canvas";
+import { box, type Ctx, disc, getSky, mix } from "../canvas";
 import { bushes, CORNER, flowers, houses, lakes, MAP, patches, paths, rocks, SHORE, temple, trees, walls } from "./map";
 
 export const GOLD = "#f2c15f";
 export const DANGER = "#ee6a5f";
-
-/** Mixes two colours such as "#ff8800". */
-function mix(a: string, b: string, share: number) {
-  const part = (color: string, i: number) => parseInt(color.slice(1 + i * 2, 3 + i * 2), 16);
-  const parts = [0, 1, 2].map((i) => Math.round(part(a, i) * (1 - share) + part(b, i) * share));
-  return `rgb(${parts.join()})`;
-}
 
 /** The colours of the island, from the theme the visitor picked. */
 export function getScenery() {

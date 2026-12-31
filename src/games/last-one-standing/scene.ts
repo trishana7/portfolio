@@ -1,13 +1,14 @@
 // Draws Last One Standing in 3D. The rules know nothing about this file.
 import * as THREE from "three";
 
+import { watchPace } from "@/three/pace";
 import { softDisc } from "@/three/shapes";
 
 import { LAMP } from "../canvas";
+import { createPaints } from "../paints";
 import { DROP_TIME, type Fighter, type Game, type Loot, you } from "./engine";
 import { createIsland } from "./island";
 import { bushes, MAP } from "./map";
-import { createPaints } from "./paints";
 import { createHands, createLoot, createParachute, createPerson } from "./people";
 import type { Scenery } from "./scenery";
 import { type Eye, eyeOf, fallHeight } from "./view";
@@ -41,7 +42,7 @@ export async function createScene() {
   const camera = new THREE.PerspectiveCamera(58, 1, 3, 5200);
   scene.add(camera);
 
-  const paints = createPaints();
+  const paints = createPaints<Scenery>();
   const island = createIsland(paints);
   scene.add(island.root);
   await pause();
@@ -277,21 +278,7 @@ export async function createScene() {
     placeSpots(game, high);
   }
 
-  // Slower computers and phones get fewer pixels instead of fewer pictures.
-  let quality = 1;
-  let slow = 0;
-  let last = 0;
-  function watchSpeed() {
-    const now = performance.now();
-    const took = now - last;
-    last = now;
-    // Longer gaps are a hidden tab or a pause.
-    if (took > 120) return;
-    slow = slow * 0.97 + took * 0.03;
-    if (slow < 20 || quality <= 0.6) return;
-    quality *= 0.82;
-    slow = 16;
-  }
+  const paceOf = watchPace();
 
   return {
     /** Draws the game as large as asked and returns the picture. */
@@ -299,8 +286,7 @@ export async function createScene() {
       // Painting the ground again takes a moment, so only do it for new colours.
       if (next !== colors && JSON.stringify(next) !== JSON.stringify(colors)) applyColors(next);
       colors = next;
-      watchSpeed();
-      const share = Math.min(1, 1500 / Math.max(width, height)) * quality;
+      const share = Math.min(1, 1500 / Math.max(width, height)) * paceOf();
       const wide = Math.round(width * share);
       const tall = Math.round(height * share);
       if (renderer.domElement.width !== wide || renderer.domElement.height !== tall) renderer.setSize(wide, tall, false);

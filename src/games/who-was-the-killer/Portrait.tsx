@@ -1,14 +1,13 @@
-import type { Guest } from "./story";
+import type { Look } from "./cases";
+import { COAT, HAIR } from "./colors";
 
 const INK = "#2e2038";
-const hairs: Record<Guest["hair"], string> = { black: "#2b2029", brown: "#94582f", grey: "#b9b3bf" };
-const coats: Record<Guest["coat"], string> = { red: "#b8434f", blue: "#3b6ea3", green: "#4b8057" };
 
 /** Head and shoulders, in a frame 100 wide and 100 tall. */
-export function Portrait({ guest, className = "" }: { guest: Guest; className?: string }) {
+export function Portrait({ guest, className = "" }: { guest: Look; className?: string }) {
   const { skin, cut, wears } = guest;
-  const hair = hairs[guest.hair];
-  const coat = coats[guest.coat];
+  const hair = HAIR[guest.hair];
+  const coat = COAT[guest.coat];
   return (
     <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
       {cut === "long" && <path d="M24 46C22 14 78 14 76 46L82 88H18Z" fill={hair} />}

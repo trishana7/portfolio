@@ -28,7 +28,7 @@ The menu is in `src/content/pages.ts`.
 
 The girl, her desk and the cat are real 3D, drawn in the browser with [three.js](https://threejs.org).
 There are no model files: everything is built from code in `src/three`.
-The island in Last One Standing is made the same way, in `src/games/last-one-standing`.
+The island in Last One Standing and the house in Who Was the Killer? are made the same way, in `src/games`.
 
 | File | What is in it |
 | --- | --- |
@@ -44,8 +44,8 @@ in `src/components/room` is shown instead. All movement stops for visitors who a
 
 Each game has a folder in `src/games`, with its rules in a separate file from what is drawn on screen.
 Titles and instructions are in `src/content/games.ts`. Moth Light uses your skills from `skills.ts`.
-Best results are saved in the visitor's browser. All but Who Was the Killer? share `CanvasGame.tsx`, which has the
-score, pause, sound and controls.
+Best results are saved in the visitor's browser. All games share `CanvasGame.tsx`, which has the score, pause, sound
+and controls. The guests, clues and story of Who Was the Killer? are in `cases.ts`, in its folder.
 
 ## Change your details
 

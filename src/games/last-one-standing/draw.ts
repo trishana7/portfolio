@@ -1,11 +1,12 @@
 // Everything flat in Last One Standing: the maps, the names and the numbers.
 // The island itself is 3D and comes from scene.ts.
-import { box, type Ctx, disc, drawLabel, LAMP } from "../canvas";
+import { box, type Ctx, disc, drawKeys, drawLabel, drawStick, LAMP } from "../canvas";
+import { toScreen } from "../eye";
 import { bigMap, type Game, HEAL, HEALTH, lifePercent, rivalsLeft, smallMap, you } from "./engine";
 import { canSee, MAP, places, type Point } from "./map";
 import type { Scene } from "./scene";
 import { DANGER, getPicture, getScenery, type Scenery } from "./scenery";
-import { aimOf, type Eye, eyeOf, isHidden, TALL, toScreen } from "./view";
+import { aimOf, type Eye, eyeOf, isHidden, TALL } from "./view";
 
 const NAME_SIGHT = 760;
 
@@ -257,16 +258,6 @@ function drawHud(ctx: Ctx, p: Scenery, game: Game, font: string) {
   }
 }
 
-function drawStick(ctx: Ctx, { from: stick, to: thumb }: NonNullable<Game["stick"]>) {
-  const away = Math.hypot(thumb.x - stick.x, thumb.y - stick.y) || 1;
-  const far = Math.min(away, 44) / away;
-  ctx.globalAlpha = 0.25;
-  disc(ctx, "#ffffff", stick.x, stick.y, 50);
-  ctx.globalAlpha = 0.7;
-  disc(ctx, "#ffffff", stick.x + (thumb.x - stick.x) * far, stick.y + (thumb.y - stick.y) * far, 22);
-  ctx.globalAlpha = 1;
-}
-
 const lessons = [
   { keys: ["W", "A", "S", "D"], text: "to walk", done: ({ tried }: Game) => tried.walk > 130 },
   { keys: ["Mouse", "\u2190", "\u2192"], text: "to look around", done: ({ tried }: Game) => tried.look > 1 },
@@ -280,28 +271,7 @@ function drawLesson(ctx: Ctx, game: Game, font: string) {
   while (learned < lessons.length && lessons[learned].done(game)) learned += 1;
   const lesson = lessons[learned];
   if (!lesson || game.touch) return;
-  const { keys, text } = lesson;
-  ctx.font = `600 19px ${font}`;
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  const caps = keys.map((name) => ({ name, wide: Math.max(34, ctx.measureText(name).width + 20) }));
-  const words = ctx.measureText(text).width;
-  const wide = caps.reduce((sum, cap) => sum + cap.wide + 6, 0) + words + 38;
-  let x = (game.width - wide) / 2;
-  const y = game.height - 118;
-  box(ctx, "rgba(30,14,26,.78)", x, y - 27, wide, 54, 16);
-  x += 14;
-  for (const { name, wide: cap } of caps) {
-    box(ctx, "#b9a3ab", x, y - 15, cap, 34, 8);
-    box(ctx, "#fff6f1", x, y - 17, cap, 32, 8);
-    ctx.fillStyle = "#2b1a22";
-    ctx.textAlign = "center";
-    ctx.fillText(name, x + cap / 2, y);
-    x += cap + 6;
-  }
-  ctx.textAlign = "left";
-  ctx.fillStyle = "#ffffff";
-  ctx.fillText(text, x + 6, y);
+  drawKeys(ctx, lesson, game.width / 2, game.height - 118, font);
 }
 
 const uses = { rifle: "Rifle, for far away", shotgun: "Shotgun, for up close", health: `Life, +${HEAL}%` };

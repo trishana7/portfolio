@@ -58,6 +58,8 @@ export type Rules<G extends World, E extends string, S> = {
   score: (game: G) => number;
   notes: Partial<Record<E, number[]>>;
   getScenery: () => S;
+  /** Something that takes a while to load, such as 3D. The game is drawn again once it is there. */
+  load?: () => Promise<void>;
   /** A game can put a picture of its own, such as 3D, into the element behind the canvas. */
   draw: (ctx: CanvasRenderingContext2D, game: G, scenery: S, font: string, behind: HTMLElement | null) => void;
 };
@@ -75,8 +77,14 @@ type CanvasGameProps<G extends World, E extends string, S> = {
   /** What the score counts, as in "12 points". */
   unit: (score: number) => string;
   bestLabel?: string;
+  /** Shown at the top left of the game, instead of the score. */
+  heading?: ReactNode;
   /** Shown at the top right of the game. */
   status?: ReactNode;
+  /** Shown at the bottom of the game while playing. */
+  prompt?: ReactNode;
+  /** Something to read or answer over the game. Until it is closed, the game gets no keys and lets go of the mouse. */
+  panel?: { content: ReactNode; close: () => void };
   /** Called when a game starts, and whenever something happens in it. */
   onChange?: (game: G) => void;
 };
@@ -90,7 +98,10 @@ export function CanvasGame<G extends World, E extends string, S>({
   over,
   unit,
   bestLabel = "Best score",
+  heading,
   status,
+  prompt,
+  panel,
   onChange,
 }: CanvasGameProps<G, E, S>) {
   const stage = useRef<HTMLDivElement>(null);
@@ -116,6 +127,7 @@ export function CanvasGame<G extends World, E extends string, S>({
   // A lifted finger is nowhere, but only once the game has seen where it was.
   const fingerGone = useRef(false);
   const mainButton = useRef<HTMLButtonElement>(null);
+  const closePanel = useRef<(() => void) | null>(null);
   const [phase, setPhase] = useState<Phase>("ready");
   const [score, setScore] = useState(0);
   const [newBest, setNewBest] = useState(false);
@@ -159,24 +171,26 @@ export function CanvasGame<G extends World, E extends string, S>({
 
     const observer = new ResizeObserver(resize);
     observer.observe(element);
+    let gone = false;
+    void rules.load?.().then(() => gone || draw());
     const unwatch = watchTheme(() => {
       scenery = rules.getScenery();
       draw();
     });
     if (phase !== "playing") {
       return () => {
+        gone = true;
         observer.disconnect();
         unwatch();
       };
     }
 
-    let stopped = false;
     function grab() {
       mayGrab.current = false;
       if (!element?.requestPointerLock || input.current.touch || !matchMedia("(pointer: fine)").matches) return;
       // If the browser says no, the mouse still turns the player while it is on the game.
       Promise.resolve(element.requestPointerLock()).then(
-        () => stopped && document.exitPointerLock(),
+        () => (gone || closePanel.current) && document.exitPointerLock(),
         () => {},
       );
     }
@@ -220,7 +234,7 @@ export function CanvasGame<G extends World, E extends string, S>({
     });
 
     return () => {
-      stopped = true;
+      gone = true;
       if (document.pointerLockElement === element) document.exitPointerLock();
       cancelAnimationFrame(frame);
       observer.disconnect();
@@ -234,6 +248,10 @@ export function CanvasGame<G extends World, E extends string, S>({
     const current = input.current;
     function onKeyDown(event: KeyboardEvent) {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (closePanel.current) {
+        if (event.key === "Escape") closePanel.current();
+        return;
+      }
       if (event.key === "Escape" || event.key === "p" || event.key === "P") {
         setPhase("paused");
         return;
@@ -263,7 +281,7 @@ export function CanvasGame<G extends World, E extends string, S>({
     function onLock() {
       const grabbed = document.pointerLockElement !== null && document.pointerLockElement === canvas.current;
       // Escape gives the mouse back, and the game waits.
-      if (current.grabbed && !grabbed) setPhase("paused");
+      if (current.grabbed && !grabbed && !closePanel.current) setPhase("paused");
       current.grabbed = grabbed;
     }
     function pause() {
@@ -300,6 +318,27 @@ export function CanvasGame<G extends World, E extends string, S>({
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [phase, rules]);
+
+  // A panel takes over the keys and the mouse, and gives them back when it closes.
+  const reading = phase === "playing" && panel !== undefined;
+  const close = panel?.close;
+  useEffect(() => {
+    closePanel.current = (reading && close) || null;
+  }, [reading, close]);
+  useEffect(() => {
+    if (!reading) return;
+    const { current } = input;
+    current.keys.clear();
+    current.fingers.clear();
+    current.down = false;
+    current.x = current.y = null;
+    const frame = stage.current;
+    if (document.pointerLockElement) document.exitPointerLock();
+    return () => {
+      mayGrab.current = true;
+      frame?.focus({ preventScroll: true });
+    };
+  }, [reading]);
 
   useEffect(() => {
     if (phase === "paused") mainButton.current?.focus();
@@ -382,12 +421,18 @@ export function CanvasGame<G extends World, E extends string, S>({
         />
 
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3 [text-shadow:0_1px_5px_rgb(30_14_26/0.55)] sm:p-5">
-          <p className="display text-4xl text-white tabular-nums">
-            <span className="sr-only">Score </span>
-            {score}
-          </p>
+          {heading ?? (
+            <p className="display text-4xl text-white tabular-nums">
+              <span className="sr-only">Score </span>
+              {score}
+            </p>
+          )}
           {status}
         </div>
+        {phase === "playing" && !reading && prompt && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center p-4 sm:p-6">{prompt}</div>
+        )}
+        {reading && panel.content}
 
         {phase !== "playing" && (
           <div className="absolute inset-0 grid place-items-center overflow-y-auto bg-night-1/55 p-4">
