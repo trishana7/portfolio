@@ -35,6 +35,9 @@ The island in Last One Standing and the house in Who Was the Killer? are made th
 | `girl.ts` | The girl. Skin and hair colours are at the top, in `look`. Her sweater and glasses follow the theme |
 | `cat.ts`, `room.ts` | The cat, and everything on and around the desk |
 | `stage.ts` | Lights, camera, and what happens on hover and click |
+| `surfaces.ts`, `dress.ts` | Wood, cloth, fur and the rest, drawn by the graphics card, so there are no pictures to download |
+| `mirror.ts` | What the desk, floors, mirrors and water reflect |
+| `rest.ts` | Prepares 3D in small steps, so that the page stays quick |
 
 The room stays still. She follows the mouse, and waves when you click her. The cat wakes on hover, and the lamp switches the theme.
 `src/components/Scene3D.tsx` puts the room on the home and About pages. If a browser cannot draw 3D, the flat drawing

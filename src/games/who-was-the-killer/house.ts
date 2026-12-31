@@ -196,6 +196,48 @@ export function roomAt(house: House, { x, y }: Point) {
   return inside ?? getRoom(house, "hall");
 }
 
+/** The two ends of a room's door, on the side of the hall. */
+function doorOf({ x, w, turned }: Room) {
+  const y = turned ? DEEP + THICK + HALL : DEEP + THICK;
+  return { y, from: x + (w - DOOR.wide) / 2, to: x + (w + DOOR.wide) / 2 };
+}
+
+/**
+ * The rooms that can be seen from somewhere, through the doors. Side is how far to the
+ * left and to the right you see, in radians.
+ */
+export function inSight(house: House, from: Point, face: number, side: number) {
+  const here = roomAt(house, from);
+  const names = new Set<RoomName>([here.name]);
+  /** Whether a part of the door is in front of you. */
+  const inView = (door: ReturnType<typeof doorOf>) => {
+    // In the doorway itself, there is a door on both sides of you.
+    if (Math.abs(from.y - door.y) < THICK * 2 && from.x > door.from - BODY && from.x < door.to + BODY) return true;
+    const [one, two] = [door.from, door.to].map((x) => {
+      const way = Math.atan2(door.y - from.y, x - from.x) - face;
+      return Math.atan2(Math.sin(way), Math.cos(way));
+    });
+    if (Math.abs(one) < side || Math.abs(two) < side) return true;
+    return one * two < 0 && Math.abs(one - two) < Math.PI;
+  };
+  if (here.name === "hall") {
+    for (const room of house.rooms) if (room !== here && inView(doorOf(room))) names.add(room.name);
+    return names;
+  }
+  const mine = doorOf(here);
+  if (!inView(mine)) return names;
+  names.add("hall");
+  for (const room of house.rooms) {
+    if (room.name === "hall" || room.turned === here.turned) continue;
+    const door = doorOf(room);
+    // Your own door, as wide as it looks on the wall across the hall.
+    const share = (door.y - from.y) / (mine.y - from.y);
+    const [left, right] = [mine.from, mine.to].map((x) => from.x + (x - from.x) * share);
+    if (right > door.from && left < door.to) names.add(room.name);
+  }
+  return names;
+}
+
 export function spotOf(house: House, place: Place): Spot {
   if ("nextTo" in place) {
     const { x, turned } = getRoom(house, place.nextTo);

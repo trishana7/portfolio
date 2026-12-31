@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
-import { add, ball, clay, ease, fuse, group, softDisc, strand, type Vec } from "./shapes";
+import { rest } from "./rest";
+import { add, ball, clay, ease, fuseInSteps, group, sheet, softDisc, strand, type Vec } from "./shapes";
 
 // Change these to make her look like someone else. Her clothes and glasses
 // change with the theme, so their colours are in globals.css.
@@ -16,10 +17,29 @@ const UP = new THREE.Vector3(0, 1, 0);
 const UPPER_ARM = 0.62;
 const FOREARM = 0.6;
 
+/** The edge of a sweater, knitted in ribs. */
+function ribbed(radius: number, high: number, ribs: number) {
+  return sheet((u, v) => {
+    const turn = -u * Math.PI * 2;
+    const round = Math.sin(Math.min(1, v * 1.02) * Math.PI) ** 0.4;
+    const r = radius - 0.016 + round * 0.02 + Math.cos(turn * ribs) * 0.0042 * round;
+    return [Math.cos(turn) * r, v * high, Math.sin(turn) * r];
+  }, ribs * 3, 7);
+}
+
 function createArm(body: THREE.Group, side: 1 | -1, sweater: THREE.Material, cuff: THREE.Material, skin: THREE.Material) {
   const shoulder = new THREE.Vector3(side * 0.53, 0.8, 0.02);
-  const upperShape = new THREE.CylinderGeometry(0.165, 0.2, 1, 20).translate(0, 0.5, 0);
-  const lowerShape = new THREE.CylinderGeometry(0.135, 0.165, 1, 20).translate(0, 0.5, 0);
+  /** A sleeve with soft folds that get closer near the elbow. */
+  const sleeve = (from: number, to: number, elbowAt: number) =>
+    sheet((u, v) => {
+      const turn = -u * Math.PI * 2;
+      const near = Math.exp(-(((v - elbowAt) / 0.3) ** 2));
+      const fold = Math.sin(v * 46 + Math.sin(turn + 1) * 1.6) * 0.0075 * near + Math.sin(turn * 3 + v * 9) * 0.004;
+      const r = THREE.MathUtils.lerp(from, to, v) + fold;
+      return [Math.cos(turn) * r, v, Math.sin(turn) * r];
+    }, 18, 30);
+  const upperShape = sleeve(0.2, 0.165, 1);
+  const lowerShape = sleeve(0.165, 0.135, 0);
   add(body, ball(0.215), sweater, { at: shoulder.toArray() });
   const upper = add(body, upperShape, sweater);
   const lower = add(body, lowerShape, sweater);
@@ -27,9 +47,10 @@ function createArm(body: THREE.Group, side: 1 | -1, sweater: THREE.Material, cuf
 
   // The hand points along +y, in line with the forearm.
   const hand = group(body);
-  add(hand, new THREE.CylinderGeometry(0.145, 0.145, 0.1, 20), cuff, { at: [0, -0.02, 0] });
+  add(hand, ribbed(0.143, 0.12, 26), cuff, { at: [0, -0.08, 0] });
   add(hand, ball(0.125), skin, { at: [0, 0.13, 0], scale: [1, 1.05, 0.62] });
-  const finger = new THREE.CapsuleGeometry(0.034, 0.12, 6, 12);
+  // Fingers with knuckles that are a little thicker.
+  const finger = strand([[0, -0.09, 0], [0, -0.03, 0.002], [0, 0.03, 0.002], [0, 0.092, 0]], [0.036, 0.037, 0.034, 0.036, 0.031, 0.004], 9, 13);
   [-0.085, -0.03, 0.028, 0.082].forEach((x, i) =>
     add(hand, finger, skin, { at: [x, 0.28 - Math.abs(i - 1.4) * 0.018, 0], turn: [0, 0, -x * 2.2] }),
   );
@@ -64,16 +85,16 @@ function createArm(body: THREE.Group, side: 1 | -1, sweater: THREE.Material, cuf
   return { moveTo, moving: [upper, lower, elbow, hand] };
 }
 
-function createHead(parent: THREE.Object3D, skin: THREE.Material) {
+async function createHead(parent: THREE.Object3D, skin: THREE.Material) {
   // Turns at the top of the neck. Everything below is measured from the
   // middle of the face.
   const pivot = group(parent, [0, 1.16, 0]);
   const head = group(pivot, [0, 0.6, 0.03]);
-  const hair = clay(look.hair, { roughness: 0.55 });
-  const dark = clay(look.eyes, { roughness: 0.25 });
+  const hair = clay(look.hair, { of: "hair", rough: 1, span: 24 });
+  const dark = clay(look.eyes, { of: "plain", rough: 0.3 });
 
   // A round face, a little fuller at the cheeks than at the forehead.
-  const face = ball(0.62, 56);
+  const face = ball(0.62, 48);
   const position = face.attributes.position;
   for (let i = 0; i < position.count; i++) {
     const y = position.getY(i) / 0.62;
@@ -85,8 +106,8 @@ function createHead(parent: THREE.Object3D, skin: THREE.Material) {
   add(head, face, skin, { scale: [1.07, 0.97, 0.95] });
 
   // Hair to the shoulders, with a side parting.
-  add(head, ball(0.69, 48), hair, { at: [0, 0.075, -0.17], scale: [1.05, 0.99, 1] });
-  add(head, ball(0.7, 40), hair, { at: [0, -0.3, -0.27], scale: [1.08, 0.92, 0.6] });
+  add(head, ball(0.69, 40), hair, { at: [0, 0.075, -0.17], scale: [1.05, 0.99, 1] });
+  add(head, ball(0.7, 28), hair, { at: [0, -0.3, -0.27], scale: [1.08, 0.92, 0.6] });
   for (const side of [-1, 1]) {
     add(
       head,
@@ -112,12 +133,35 @@ function createHead(parent: THREE.Object3D, skin: THREE.Material) {
     [[[0.18, 0.63, 0.28], [0.36, 0.47, 0.46], [0.55, 0.2, 0.42], [0.64, -0.06, 0.3]], [0.05, 0.13, 0.12, 0.03]],
   ];
   for (const [points, radii] of fringe) add(head, strand(points, radii), hair);
+  await rest();
+  // Thin locks over the head, from the parting down to both sides.
+  const onHair = (x: number, y: number, z: number, out = 0.992): Vec => {
+    const long = Math.hypot(x, y, z);
+    return [(x / long) * 0.69 * 1.05 * out, 0.075 + (y / long) * 0.69 * 0.99 * out, -0.17 + (z / long) * 0.69 * out];
+  };
+  for (let i = 0; i < 9; i++) {
+    const back = i * 0.17;
+    for (const side of [-1, 1]) {
+      const top = side < 0 ? 0.26 : 0.32;
+      add(
+        head,
+        strand(
+          [onHair(top, 0.95, 0.42 - back), onHair(side * 0.42 + 0.1, 0.8, 0.5 - back), onHair(side * 0.85, 0.36, 0.42 - back), onHair(side * 0.98, -0.12, 0.3 - back)],
+          [0.012, 0.05 + (i % 3) * 0.009, 0.055, 0.02],
+          7,
+          16,
+        ),
+        hair,
+      );
+    }
+  }
   // A hair slide.
-  add(head, new THREE.CapsuleGeometry(0.028, 0.17, 6, 12), clay("#f3c987", { roughness: 0.35 }), {
+  add(head, new THREE.CapsuleGeometry(0.028, 0.17, 6, 12), clay("#f3c987", "metal"), {
     at: [0.555, 0.31, 0.47],
     turn: [0.25, 0.5, 0.62],
   });
 
+  await rest();
   const eyes = [-1, 1].map((side) => {
     const eye = group(head, [side * 0.225, -0.04, 0.535]);
     add(eye, ball(0.088), dark, { scale: [0.84, 1.12, 0.5], shadow: false });
@@ -158,12 +202,12 @@ function createHead(parent: THREE.Object3D, skin: THREE.Material) {
       [0.006, 0.015, 0.017, 0.015, 0.006],
       10,
     ),
-    clay(look.lips),
+    clay(look.lips, { of: "skin", rough: 0.7 }),
     { shadow: false },
   );
 
   // Round glasses.
-  const frame = clay("--glasses", { roughness: 0.3 });
+  const frame = clay("--glasses", { of: "plain", rough: 0.35 });
   const glass = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.09, depthWrite: false });
   const glare = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.45, depthWrite: false });
   for (const side of [-1, 1]) {
@@ -182,23 +226,47 @@ function createHead(parent: THREE.Object3D, skin: THREE.Material) {
 export type GirlPose = "type" | "rest";
 
 /** She sits behind the desk. Her origin is on the desk top, facing +z. */
-export function createGirl(pose: GirlPose) {
+export async function createGirl(pose: GirlPose) {
   const root = new THREE.Group();
-  const skin = clay(look.skin, { roughness: 0.68 });
-  const sweater = clay("--knit", { roughness: 0.95 });
-  const cuff = clay("--knit-trim", { roughness: 0.95 });
+  const skin = clay(look.skin, "skin");
+  const sweater = clay("--knit", { of: "knit", span: 19 });
+  const cuff = clay("--knit-trim", { of: "knit", span: 11 });
 
   const body = group(root);
   const outline = [[0.02, 1.08], [0.2, 1.06], [0.38, 0.99], [0.55, 0.83], [0.62, 0.55], [0.63, 0.1], [0.62, -0.7]];
   const curve = new THREE.SplineCurve(outline.map(([x, y]) => new THREE.Vector2(x, y)));
-  add(body, new THREE.LatheGeometry(curve.getPoints(40).reverse(), 48), sweater, { scale: [1, 1, 0.7] });
+  // The sweater has soft folds, and a seam at each shoulder.
+  const cloth = new THREE.LatheGeometry(curve.getPoints(36).reverse(), 54);
+  const place = cloth.attributes.position;
+  for (let i = 0; i < place.count; i++) {
+    const [x, y, z] = [place.getX(i), place.getY(i), place.getZ(i)];
+    const turn = Math.atan2(z, x);
+    const low = THREE.MathUtils.smoothstep(0.75 - y, 0, 0.5);
+    const out = 1 + (Math.sin(turn * 5 + y * 7) * 0.012 + Math.sin(y * 17 + Math.cos(turn * 2) * 2) * 0.009) * low;
+    place.setXYZ(i, x * out, y, z * out);
+  }
+  cloth.computeVertexNormals();
+  add(body, cloth, sweater, { scale: [1, 1, 0.7] });
+  for (const side of [-1, 1]) {
+    add(body, strand([[side * 0.33, 0.99, 0.12], [side * 0.45, 0.9, 0.2], [side * 0.5, 0.74, 0.24], [side * 0.47, 0.55, 0.3]], [0.004, 0.011, 0.011, 0.004], 8, 20), sweater);
+  }
   add(body, new THREE.CylinderGeometry(0.17, 0.19, 0.4, 24), skin, { at: [0, 1.13, 0] });
-  add(body, new THREE.TorusGeometry(0.205, 0.062, 16, 40), cuff, { at: [0, 1.05, 0.01], turn: [Math.PI / 2 - 0.12, 0, 0] });
+  // A collar in ribs.
+  const collar = sheet((u, v) => {
+    const [turn, around] = [u * Math.PI * 2, v * Math.PI * 2];
+    const thick = 0.062 + Math.cos(turn * 40) * 0.0042;
+    const r = 0.205 + Math.cos(around) * thick;
+    return [Math.cos(turn) * r, Math.sin(turn) * r, Math.sin(around) * thick];
+  }, 160, 9);
+  add(body, collar, cuff, { at: [0, 1.05, 0.01], turn: [Math.PI / 2 - 0.12, 0, 0] });
 
-  const { pivot, eyes, lids } = createHead(body, skin);
+  await rest();
+  const { pivot, eyes, lids } = await createHead(body, skin);
   const left = createArm(body, -1, sweater, cuff, skin);
+  await rest();
   const right = createArm(body, 1, sweater, cuff, skin);
-  fuse(root, { moving: [body, pivot, ...eyes, ...lids, ...left.moving, ...right.moving] });
+  await rest();
+  await fuseInSteps(root, { moving: [body, pivot, ...eyes, ...lids, ...left.moving, ...right.moving] });
 
   const typing = pose === "type";
   const leftHand = new THREE.Vector3(typing ? -0.2 : -0.34, typing ? 0.18 : 0.08, typing ? 0.72 : 0.7);

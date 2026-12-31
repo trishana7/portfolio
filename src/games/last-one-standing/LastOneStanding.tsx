@@ -20,12 +20,12 @@ import {
 } from "./engine";
 import { getScenery } from "./scenery";
 
-function readControls(game: Game, input: Input): Controls {
+function readControls(game: Game, input: Input, dt: number): Controls {
   const { keys, pressed, clicks, down, touch, x, y } = input;
   const held = (...names: string[]) => names.some((name) => keys.has(name));
   const hit = (...names: string[]) => names.some((name) => pressed.has(name));
   return {
-    ...(game.landed ? steer(input, game.width) : steerByKeys(input)),
+    ...(game.landed ? steer(input, game.width, dt) : steerByKeys(input)),
     point: x === null || y === null ? null : { x, y },
     clicked: clicks > 0,
     held: !touch && (down || clicks > 0),
@@ -47,7 +47,7 @@ const rules: Rules<Game, GameEvent, ReturnType<typeof getScenery>> = {
   grabsMouse: (game) => game.landed,
   create: (width, height) => createGame(width, height),
   // Nobody moves until the island is there.
-  step: (game, dt, input) => (game.landed && !islandReady() ? [] : step(game, dt, readControls(game, input))),
+  step: (game, dt, input) => (game.landed && !islandReady() ? [] : step(game, dt, readControls(game, input, dt))),
   score,
   notes: {
     land: [392, 523],

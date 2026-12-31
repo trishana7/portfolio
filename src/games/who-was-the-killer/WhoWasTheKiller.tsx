@@ -38,10 +38,10 @@ import { Portrait } from "./Portrait";
 import { loadProgress, saveProgress, useHalfway } from "./progress";
 import { Talk } from "./Talk";
 
-function readControls(game: Game, input: Input): Controls {
+function readControls(game: Game, input: Input, dt: number): Controls {
   const { pressed, clicks, touch } = input;
   return {
-    ...steer(input, game.width),
+    ...steer(input, game.width, dt),
     use: pressed.has("e") || pressed.has("E") || (!touch && clicks > 0),
     book: pressed.has("n") || pressed.has("N"),
     touch,
@@ -55,7 +55,7 @@ const rules: Rules<Game, GameEvent, Colors> = {
   grabsMouse: (game) => !game.open && houseReady(game),
   create: (width, height) => createGame(width, height, loadProgress()),
   // Nobody moves until the house is there.
-  step: (game, dt, input) => (houseReady(game) ? step(game, dt, readControls(game, input)) : []),
+  step: (game, dt, input) => (houseReady(game) ? step(game, dt, readControls(game, input, dt)) : []),
   score,
   notes: {
     find: [523, 659],

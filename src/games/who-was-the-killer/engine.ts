@@ -1,6 +1,6 @@
 // The rules of Who Was the Killer. No drawing and no browser APIs in here.
 import type { Eye, Spot } from "../eye";
-import type { Steering } from "../steer";
+import { easeTurn, type Steering } from "../steer";
 import type { Point, Round } from "../walls";
 import { type Case, cases, type Clash, type Guest, type Thing, type Topic } from "./cases";
 import { buildHouse, canSee, DEEP, getRoom, HALL, type House, keepOut, type Room, roomAt, spotOf, THICK, toHouse } from "./house";
@@ -12,7 +12,7 @@ export const EYES = 60;
 export const MOST_STARS = 3;
 
 const SPEED = 150;
-const TURN_SPEED = 2.3;
+const TURN_SPEED = 2.5;
 const LOOK_UP = 0.6;
 const LOOK_DOWN = -0.75;
 /** How close you have to be, and how far to the side something may be. */
@@ -371,7 +371,7 @@ export function step(game: Game, dt: number, controls: Controls): GameEvent[] {
   }
 
   const { me, push, tried } = game;
-  game.turning += (controls.turn - game.turning) * Math.min(1, dt * (controls.turn ? 9 : 18));
+  game.turning = easeTurn(game.turning, controls.turn, dt);
   const turned = game.turning * TURN_SPEED * dt + controls.lookX;
   game.face += turned;
   game.pitch = clamp(game.pitch - controls.lookY, LOOK_DOWN, LOOK_UP);

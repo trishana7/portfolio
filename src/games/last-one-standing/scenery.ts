@@ -44,14 +44,21 @@ export function getScenery() {
 
 export type Scenery = ReturnType<typeof getScenery>;
 
-/** The island without anything that stands on it. */
-export function drawGround(ctx: Ctx, p: Scenery) {
-  ctx.fillStyle = p.sea;
+type Grounds = Pick<Scenery, "sea" | "sand" | "grass" | "patch" | "path" | "stone" | "lake">;
+
+/**
+ * The island without anything that stands on it. For the 3D island only its land is drawn,
+ * or which parts of it are grass, earth and paving. The water and the joints are real there.
+ */
+export function drawGround(ctx: Ctx, p: Grounds, only?: "land" | "parts") {
+  ctx.fillStyle = only ? p.sand : p.sea;
   ctx.fillRect(0, 0, MAP, MAP);
   const wide = MAP - SHORE * 2;
-  ctx.globalAlpha = 0.18;
-  box(ctx, "#ffffff", SHORE - 46, SHORE - 46, wide + 92, wide + 92, CORNER + 40);
-  ctx.globalAlpha = 1;
+  if (!only) {
+    ctx.globalAlpha = 0.18;
+    box(ctx, "#ffffff", SHORE - 46, SHORE - 46, wide + 92, wide + 92, CORNER + 40);
+    ctx.globalAlpha = 1;
+  }
   box(ctx, p.sand, SHORE - 24, SHORE - 24, wide + 48, wide + 48, CORNER + 22);
   box(ctx, p.grass, SHORE + 14, SHORE + 14, wide - 28, wide - 28, CORNER - 12);
 
@@ -75,7 +82,7 @@ export function drawGround(ctx: Ctx, p: Scenery) {
   box(ctx, p.stone, 1650, 1670, 420, 400, 6);
   ctx.globalAlpha = 0.12;
   ctx.fillStyle = "#000000";
-  for (let i = 1; i < 8; i++) {
+  for (let i = 1; i < 8 && !only; i++) {
     ctx.fillRect(960, 940 + i * 60, 480, 2);
     ctx.fillRect(960 + i * 60, 940, 2, 490);
     if (i < 7) {
@@ -85,12 +92,15 @@ export function drawGround(ctx: Ctx, p: Scenery) {
   }
   ctx.globalAlpha = 1;
   for (const { x, y, r } of lakes) disc(ctx, p.sand, x, y, r + 14);
-  for (const { x, y, r } of lakes) disc(ctx, p.lake, x, y, r);
-  ctx.globalAlpha = 0.25;
-  for (const [x, y, w] of [[450, 1800, 70], [560, 1880, 90], [480, 1920, 50], [640, 1950, 60]]) {
-    box(ctx, "#ffffff", x, y, w, 3, 2);
+  if (!only) {
+    for (const { x, y, r } of lakes) disc(ctx, p.lake, x, y, r);
+    ctx.globalAlpha = 0.25;
+    for (const [x, y, w] of [[450, 1800, 70], [560, 1880, 90], [480, 1920, 50], [640, 1950, 60]]) {
+      box(ctx, "#ffffff", x, y, w, 3, 2);
+    }
+    ctx.globalAlpha = 1;
   }
-  ctx.globalAlpha = 1;
+  if (only === "parts") return;
   // Lamplight falls out of the doors.
   for (const { x, y, w, h } of houses) {
     const light = ctx.createRadialGradient(x + w / 2, y + h, 6, x + w / 2, y + h, 74);

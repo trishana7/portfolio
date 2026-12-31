@@ -6,12 +6,18 @@ import type { GameSlug } from "@/content/games";
 import { watchTheme } from "@/lib/theme";
 
 import { saveBest, useBest } from "./best-score";
+import { LOOK_SPEEDS, setLookSpeed, useLookSpeed } from "./look-speed";
 import { playNotes, unlockSound } from "./sound";
 
 type Spot = { x: number; y: number };
 
-/** A finger on the game: where it went down, was at the last step, and is now. */
-export type Finger = { from: Spot; last: Spot; to: Spot };
+/** A finger on the game: where it went down, is now, and how far it moved in this step. */
+export type Finger = { from: Spot; to: Spot; moved: Spot; last: Spot };
+
+/** The mouse moves in small jumps. The view catches up with them this fast, which looks smooth. */
+const CATCH_UP = 42;
+/** Browsers sometimes report one huge jump that nobody made, in pixels. */
+const JUMP = 320;
 
 /** What the player is doing right now. */
 export type Input = {
@@ -30,8 +36,10 @@ export type Input = {
   /** It is a finger, not a mouse. */
   touch: boolean;
   fingers: Map<number, Finger>;
-  /** How far the mouse moved since the last step, in pixels of the screen. */
+  /** How far the mouse moved in this step, in pixels of the screen. */
   moved: Spot;
+  /** How fast the player likes to look around. 1 is usual. */
+  lookSpeed: number;
   /** The game holds the mouse, so that it can move on forever. */
   grabbed: boolean;
   /** Presses of the mouse button or a finger since the last step. */
@@ -118,10 +126,13 @@ export function CanvasGame<G extends World, E extends string, S>({
     touch: false,
     fingers: new Map(),
     moved: { x: 0, y: 0 },
+    lookSpeed: 1,
     grabbed: false,
     clicks: 0,
     taps: 0,
   });
+  // How far the mouse moved that the game has not seen yet.
+  const toMove = useRef<Spot>({ x: 0, y: 0 });
   // Browsers only let a game hold the mouse shortly after a click or a key.
   const mayGrab = useRef(false);
   // A lifted finger is nowhere, but only once the game has seen where it was.
@@ -133,6 +144,11 @@ export function CanvasGame<G extends World, E extends string, S>({
   const [newBest, setNewBest] = useState(false);
   const [sound, setSound] = useState(false);
   const best = useBest(slug);
+  const lookSpeed = useLookSpeed();
+
+  useEffect(() => {
+    input.current.lookSpeed = lookSpeed;
+  }, [lookSpeed]);
 
   // Keep the canvas sharp and the world as wide as the screen allows.
   useEffect(() => {
@@ -203,13 +219,20 @@ export function CanvasGame<G extends World, E extends string, S>({
       if (!current) return;
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
+      const share = 1 - Math.exp(-dt * CATCH_UP);
+      const take = (from: Spot, to: Spot) => ({ x: (to.x - from.x) * share, y: (to.y - from.y) * share });
+      const { moved } = input.current;
+      Object.assign(moved, take({ x: 0, y: 0 }, toMove.current));
+      toMove.current = { x: toMove.current.x - moved.x, y: toMove.current.y - moved.y };
+      for (const finger of input.current.fingers.values()) {
+        finger.moved = take(finger.last, finger.to);
+        finger.last = { x: finger.last.x + finger.moved.x, y: finger.last.y + finger.moved.y };
+      }
       const events = rules.step(current, dt, input.current);
       input.current.taps = 0;
       input.current.clicks = 0;
-      input.current.moved = { x: 0, y: 0 };
       input.current.pressed.clear();
       input.current.released = false;
-      for (const finger of input.current.fingers.values()) finger.last = finger.to;
       if (fingerGone.current) input.current.x = input.current.y = null;
       fingerGone.current = false;
       if (mayGrab.current && rules.grabsMouse?.(current)) grab();
@@ -258,6 +281,8 @@ export function CanvasGame<G extends World, E extends string, S>({
       }
       // Space on a focused button should still press that button.
       if (event.target instanceof HTMLButtonElement) return;
+      // The arrows still move the slider.
+      if (event.target instanceof HTMLInputElement && event.key.startsWith("Arrow")) return;
       if (!rules.keys.includes(event.key)) return;
       event.preventDefault();
       current.keys.add(event.key);
@@ -307,6 +332,7 @@ export function CanvasGame<G extends World, E extends string, S>({
       current.taps = 0;
       current.fingers.clear();
       current.moved = { x: 0, y: 0 };
+      toMove.current = { x: 0, y: 0 };
       current.grabbed = false;
       fingerGone.current = false;
       window.removeEventListener("keydown", onKeyDown);
@@ -332,6 +358,7 @@ export function CanvasGame<G extends World, E extends string, S>({
     current.fingers.clear();
     current.down = false;
     current.x = current.y = null;
+    toMove.current = { x: 0, y: 0 };
     const frame = stage.current;
     if (document.pointerLockElement) document.exitPointerLock();
     return () => {
@@ -347,7 +374,7 @@ export function CanvasGame<G extends World, E extends string, S>({
     // Until then, that key does not scroll the page either.
     const timer = setTimeout(() => mainButton.current?.focus(), 500);
     function onKeyDown(event: KeyboardEvent) {
-      if (event.target instanceof HTMLButtonElement) return;
+      if (event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement) return;
       if (rules.keys.includes(event.key)) event.preventDefault();
     }
     window.addEventListener("keydown", onKeyDown);
@@ -378,10 +405,10 @@ export function CanvasGame<G extends World, E extends string, S>({
     if (current.touch) {
       const finger = current.fingers.get(event.pointerId);
       if (finger) finger.to = { x, y };
-      else if (event.type === "pointerdown") current.fingers.set(event.pointerId, { from: { x, y }, last: { x, y }, to: { x, y } });
-    } else {
-      current.moved.x += event.movementX;
-      current.moved.y += event.movementY;
+      else if (event.type === "pointerdown") current.fingers.set(event.pointerId, { from: { x, y }, to: { x, y }, moved: { x: 0, y: 0 }, last: { x, y } });
+    } else if (Math.max(Math.abs(event.movementX), Math.abs(event.movementY)) < JUMP) {
+      toMove.current.x += event.movementX;
+      toMove.current.y += event.movementY;
     }
   }
 
@@ -477,7 +504,20 @@ export function CanvasGame<G extends World, E extends string, S>({
         <p className="text-lg">
           {bestLabel}: <strong className="tabular-nums">{best}</strong>
         </p>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {rules.grabsMouse && (
+            <label className="mr-3 flex items-center gap-3">
+              Look speed
+              <input
+                type="range"
+                {...LOOK_SPEEDS}
+                value={lookSpeed}
+                onChange={(event) => setLookSpeed(Number(event.target.value))}
+                aria-valuetext={`${Math.round(lookSpeed * 100)}%`}
+                className="h-11 w-32 cursor-pointer accent-(--accent)"
+              />
+            </label>
+          )}
           <button
             type="button"
             disabled={phase !== "playing"}

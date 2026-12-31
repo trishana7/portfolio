@@ -18,7 +18,7 @@ const AROUND = Array.from({ length: 7 }, (_, i) => ({
   y: i ? Math.sin((i / 6) * Math.PI * 2) * 15 : 0,
 }));
 /** The way to the moon: along the wall, up, and out of the window. */
-const MOON = { x: 0.16, z: 0.62, y: -0.77 };
+export const MOON = { x: 0.16, z: 0.62, y: -0.77 };
 
 /** Whether something stands between two places. Asked very often, so it makes no lists. */
 function blocked(solids: Solid[], x: number, y: number, z: number, dx: number, dy: number, dz: number) {
@@ -31,9 +31,11 @@ function blocked(solids: Solid[], x: number, y: number, z: number, dx: number, d
     const by = (top + h - 1.5 - y) * overY;
     const az = (low + 1 - z) * overZ;
     const bz = (tall - 1.5 - z) * overZ;
-    const enter = Math.max(0.02, Math.min(ax, bx), Math.min(ay, by), Math.min(az, bz));
+    const enter = Math.max(Math.min(ax, bx), Math.min(ay, by), Math.min(az, bz));
+    // Books on a shelf and the legs of a chair do not stand in their own way.
+    if (enter < 0) continue;
     const leave = Math.min(0.98, Math.max(ax, bx), Math.max(ay, by), Math.max(az, bz));
-    if (enter < leave) return true;
+    if (Math.max(0.02, enter) < leave) return true;
   }
   return false;
 }

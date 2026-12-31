@@ -1,6 +1,6 @@
 // The rules of Last One Standing. No drawing and no browser APIs in here.
 import { toScreen } from "../eye";
-import type { Steering } from "../steer";
+import { easeTurn, type Steering } from "../steer";
 import { crossRound } from "../walls";
 import {
   canSee,
@@ -32,7 +32,7 @@ const RIVAL_SPEED = 146;
 /** Walking backwards is slower. */
 const BACKWARDS = 0.72;
 /** How fast the arrow keys turn you, and how far up and down you can look. */
-const TURN_SPEED = 2.5;
+const TURN_SPEED = 2.7;
 const LOOK_UP = 0.5;
 const LOOK_DOWN = -0.62;
 /** How much a white box gives back, out of HEALTH. */
@@ -48,8 +48,13 @@ const FORCE_ON_YOU = 0.55;
 /** Your shots are this much faster, so you can aim at people and not in front of them. */
 const YOUR_SHOTS = 3.2;
 /** Near a rival, the aim moves slower and goes along with them. */
-const STICKY = 0.62;
+const STICKY = 0.65;
 const FOLLOW = 0.75;
+/** But not while you turn this fast, in radians a second. */
+const SWEEP = 2.4;
+/** On touch screens, how fast you get turned to someone near the crosshair, if your finger rests. */
+const NUDGE = 2.2;
+const RESTING = 0.7;
 /** No more than this many come for you at the same time. */
 const HUNTERS = 2;
 /** Seconds that nobody can hurt you after you land. */
@@ -162,6 +167,8 @@ export type Game = {
   aimed?: { id: number; way: number };
   /** The rival that the shoot key turns you to. */
   locked?: number;
+  /** How far a move of the mouse turns you right now. It is less near a rival. */
+  grip: number;
   /** How fast the keys turn and move you right now. They start and stop softly. */
   turning: number;
   push: Point;
@@ -305,6 +312,7 @@ export function createGame(width: number, height: number, random = Math.random):
     back: 1,
     touch: false,
     struck: 9,
+    grip: 1,
     turning: 0,
     push: { x: 0, y: 0 },
     tried: { walk: 0, look: 0, shoot: 0 },
@@ -575,17 +583,20 @@ function fireAt(game: Game, spot: Spot & { rival?: number }) {
 function look(game: Game, dt: number, { turn, lookX, lookY }: Controls) {
   const me = you(game);
   const near = game.aimed && game.fighters[game.aimed.id];
-  const slow = near && !near.out ? STICKY : 1;
+  const sweep = Math.min(1, Math.hypot(lookX, lookY) / Math.max(dt, 0.001) / SWEEP);
+  const wanted = near && !near.out ? STICKY + (1 - STICKY) * sweep : 1;
+  // Never all at once, or the aim would seem to catch on something.
+  game.grip += (wanted - game.grip) * Math.min(1, dt * 12);
   if (game.aimed && near && !near.out) {
     const way = wayTo(me, near);
     me.face += between(way, game.aimed.way) * FOLLOW;
     game.aimed.way = way;
   }
-  game.turning += (turn - game.turning) * Math.min(1, dt * (turn ? 9 : 18));
-  const turned = (game.turning * TURN_SPEED * dt + lookX) * slow;
+  game.turning = easeTurn(game.turning, turn, dt);
+  const turned = (game.turning * TURN_SPEED * dt + lookX) * game.grip;
   me.face += turned;
   game.tried.look += Math.abs(turned);
-  game.pitch = clamp(game.pitch - lookY * slow, LOOK_DOWN, LOOK_UP);
+  game.pitch = clamp(game.pitch - lookY * game.grip, LOOK_DOWN, LOOK_UP);
 }
 
 function playYou(game: Game, dt: number, controls: Controls): GameEvent[] {
@@ -613,9 +624,11 @@ function playYou(game: Game, dt: number, controls: Controls): GameEvent[] {
   tried.walk += apart(before, me);
 
   // The key turns you to anyone in sight. A finger only gets help with the last bit.
-  const wanted = shoot ? pickRival(game, Math.PI) : touch && Math.abs(controls.lookX) < 0.004 ? pickRival(game, 0.45) : undefined;
+  // The more your own finger turns you, the less help there is.
+  const rest = Math.max(0, 1 - Math.hypot(controls.lookX, controls.lookY) / Math.max(dt, 0.001) / RESTING);
+  const wanted = shoot ? pickRival(game, Math.PI) : touch && rest > 0 ? pickRival(game, 0.45) : undefined;
   game.locked = wanted?.id;
-  if (wanted) turnTo(game, wanted, dt, shoot ? 7.5 : 2.4);
+  if (wanted) turnTo(game, wanted, dt, shoot ? 7.5 : NUDGE * rest);
 
   const aim = aimOf(game, eyeOf(game));
   const target = aim.rival === undefined ? undefined : game.fighters[aim.rival];

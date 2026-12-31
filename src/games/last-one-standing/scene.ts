@@ -1,15 +1,20 @@
 // Draws Last One Standing in 3D. The rules know nothing about this file.
 import * as THREE from "three";
 
+import { createEcho, createMirror, IN_MIRROR } from "@/three/mirror";
 import { watchPace } from "@/three/pace";
+import { caughtUp, pause, sendInParts } from "@/three/rest";
 import { softDisc } from "@/three/shapes";
+import { createSurfaces, type Surface } from "@/three/surfaces";
 
 import { LAMP } from "../canvas";
-import { createPaints } from "../paints";
+import { createPaints, smallParts } from "../paints";
 import { DROP_TIME, type Fighter, type Game, type Loot, you } from "./engine";
-import { createIsland } from "./island";
+import { createIsland, SKY_ONLY } from "./island";
+import { toWater, WATER } from "./land";
 import { bushes, MAP } from "./map";
 import { createHands, createLoot, createParachute, createPerson } from "./people";
+import type { Sight } from "./plants";
 import type { Scenery } from "./scenery";
 import { type Eye, eyeOf, fallHeight } from "./view";
 
@@ -18,9 +23,14 @@ const MAX_PUFFS = 320;
 const MAX_SPOTS = 60;
 const LOOT_SIGHT = 1000;
 const PERSON_SIGHT = 1500;
-
-/** Lets the browser draw and react before the next piece of work. */
-const pause = () => new Promise<void>((resolve) => setTimeout(resolve));
+/** Within this, people and loot show their smallest parts. */
+const CLOSE = 380;
+/** This close to the water, you see the island in it. From further away, only the sky. */
+const WATER_SIGHT = 480;
+const MADE_OF: Surface[] = [
+  "plain", "plaster", "wood", "cloth", "knit", "rug", "leather", "stone", "block", "brick", "roof", "bark", "leaves", "leaf", "metal", "skin", "hair",
+  "grass", "earth", "water",
+];
 
 export async function createScene() {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -42,14 +52,27 @@ export async function createScene() {
   const camera = new THREE.PerspectiveCamera(58, 1, 3, 5200);
   scene.add(camera);
 
-  const paints = createPaints<Scenery>();
-  const island = createIsland(paints);
+  const surfaces = await createSurfaces(renderer, MADE_OF);
+  const mirror = createMirror();
+  const waterline = new THREE.Vector3(0, WATER, 0);
+  const up = new THREE.Vector3(0, 1, 0);
+  const toSun = new THREE.Vector3(0.5, 0.74, 0.45).normalize();
+  /** The light of the sky, of the ground and of the sun, for what the water shows. */
+  const light = { value: [0, 1, 2].map(() => new THREE.Color()) };
+  /** What metal shows of the island: the ground, the haze and the sky. */
+  const around = { value: [0, 1, 2].map(() => new THREE.Color()) };
+  const paints = createPaints<Scenery>({ place: { surfaces, around }, echo: createEcho({ light, sun: toSun, fog: true }) });
+  const island = await createIsland(paints, { surfaces, mirror, light, sun: toSun });
   scene.add(island.root);
   await pause();
 
   const above = new THREE.HemisphereLight("#fff3e6", "#8d8a78", 2);
   const sun = new THREE.DirectionalLight("#ffe2bd", 2);
-  const toSun = new THREE.Vector3(0.5, 0.74, 0.45).normalize();
+  // The mirror counts the lights too. With another number, every material would be prepared twice.
+  for (const each of [above, sun]) {
+    each.layers.enable(IN_MIRROR);
+    each.layers.enable(SKY_ONLY);
+  }
   sun.castShadow = true;
   const sharp = matchMedia("(pointer: fine)").matches ? 4096 : 2048;
   sun.shadow.mapSize.set(sharp, sharp);
@@ -60,9 +83,12 @@ export async function createScene() {
   sun.position.copy(sun.target.position).addScaledVector(toSun, 2200);
   scene.add(above, sun, sun.target);
 
-  const people = Array.from({ length: 12 }, (_, id) => createPerson(paints, id));
-  for (const { root } of people) scene.add(root);
-  await pause();
+  const people: ReturnType<typeof createPerson>[] = [];
+  for (let id = 0; id < 12; id++) {
+    people.push(createPerson(paints, id));
+    scene.add(people[id].root);
+    await pause();
+  }
   const parachute = createParachute(paints);
   scene.add(parachute);
 
@@ -70,6 +96,9 @@ export async function createScene() {
   hands.root.position.set(5, -5.6, -17);
   hands.root.rotation.y = Math.PI / 2;
   hands.root.scale.setScalar(0.5);
+  hands.root.traverse((part) => {
+    if (part.layers.mask === 1 << IN_MIRROR) part.visible = false;
+  });
   camera.add(hands.root);
 
   const shots = new THREE.InstancedMesh(
@@ -115,18 +144,19 @@ export async function createScene() {
     forceSinglePass: true,
   });
   const storm = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 620, 120, 1, true).translate(0, 306, 0), wall);
+  storm.layers.enable(IN_MIRROR);
   scene.add(storm);
 
   const kinds = ["shotgun", "rifle", "health"] as const;
   type Thing = ReturnType<typeof createLoot>;
-  const loot: Record<Loot["kind"], Thing[]> = { shotgun: [], rifle: [], health: [] };
+  const loot: Record<Loot["kind"], (Thing & { small: THREE.Object3D[] })[]> = { shotgun: [], rifle: [], health: [] };
   for (const kind of kinds) {
     const first = createLoot(paints, kind);
     // The others are copies that share its shapes.
     const place = first.root.children.indexOf(first.item);
     for (let i = 0; i < 14; i++) {
       const root = i ? first.root.clone() : first.root;
-      loot[kind].push({ root, item: root.children[place] as Thing["item"] });
+      loot[kind].push({ root, item: root.children[place] as Thing["item"], small: smallParts(root) });
       scene.add(root);
     }
   }
@@ -138,7 +168,6 @@ export async function createScene() {
   function applyColors(next: Scenery) {
     colors = next;
     paints.use(next);
-    island.use(next);
     background.set(next.sky[0]);
     fog.color.set(next.haze);
     above.color.set(next.lampOff ? "#a9b6ee" : "#fff1e2");
@@ -146,17 +175,27 @@ export async function createScene() {
     above.intensity = next.lampOff ? 2.5 : 2.5;
     sun.color.set(next.lampOff ? "#b9c6ff" : "#ffdcb0");
     sun.intensity = next.lampOff ? 1.6 : 2;
+    const [top, below, side] = light.value;
+    top.copy(above.color).multiplyScalar(above.intensity / Math.PI);
+    below.copy(above.groundColor).multiplyScalar(above.intensity / Math.PI);
+    side.copy(sun.color).multiplyScalar(sun.intensity / Math.PI);
+    around.value[0].set(next.grass).multiplyScalar(0.55);
+    around.value[1].set(next.haze);
+    around.value[2].set(next.sky[1]);
+    island.use(next);
   }
 
   function placeLoot(game: Game) {
     const me = you(game);
     const used = { shotgun: 0, rifle: 0, health: 0 };
     for (const { x, y, kind } of game.loot) {
-      if (Math.hypot(x - me.x, y - me.y) > LOOT_SIGHT) continue;
+      const away = Math.hypot(x - me.x, y - me.y);
+      if (away > LOOT_SIGHT) continue;
       const thing = loot[kind][used[kind]];
       if (!thing) continue;
       used[kind] += 1;
       thing.root.visible = true;
+      for (const part of thing.small) part.visible = away < CLOSE;
       thing.root.position.set(x, 0, y);
       thing.item.rotation.y = game.time * 1.1 + x;
       thing.item.position.y = 25 + Math.sin(game.time * 2.4 + y) * 2;
@@ -238,7 +277,15 @@ export async function createScene() {
     camera.fov = THREE.MathUtils.radToDeg(eye.angle);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
     island.sky.position.set(eye.x, 0, eye.y);
+  }
+
+  /** Draws what the water shows, before the island itself. */
+  function drawMirror(near: boolean, wide: number, tall: number) {
+    mirror.layers.set(near ? IN_MIRROR : SKY_ONLY);
+    mirror.aim(camera, waterline, up);
+    mirror.draw(renderer, scene, Math.ceil(wide / 2), Math.ceil(tall / 2));
   }
 
   function update(game: Game, eye: Eye) {
@@ -252,7 +299,9 @@ export async function createScene() {
       const person = people[id];
       const other = fighter.target === undefined ? undefined : game.fighters[fighter.target];
       person.update(fighter, dt, id === 0 ? game.pitch : 0, id === 0 ? high : 0);
-      const far = Math.hypot(fighter.x - me.x, fighter.y - me.y) > PERSON_SIGHT;
+      const away = Math.hypot(fighter.x - me.x, fighter.y - me.y);
+      const far = away > PERSON_SIGHT;
+      person.detail(away < CLOSE);
       if (fighter.out || far || (id === 0 && close)) person.root.visible = false;
       else if (other && other.id === 0) person.root.rotation.y = -Math.atan2(me.y - fighter.y, me.x - fighter.x);
     });
@@ -276,8 +325,27 @@ export async function createScene() {
     placeShots(game);
     placePuffs(game);
     placeSpots(game, high);
+    // Looking up or down, you see more to the sides.
+    const side = Math.abs(eye.pitch) > 0.45 ? Math.PI : Math.atan(Math.tan(eye.angle / 2) * camera.aspect) + 0.12;
+    const sight = { x: eye.x, y: eye.y, face: eye.face, side };
+    const near = seesWater(sight, high);
+    island.update(calm.matches ? 0 : game.time, sight, near);
+    return near;
   }
 
+  /** Whether water near you is in front of you. */
+  function seesWater({ x, y, face, side }: Sight, high: number) {
+    if (high > 0) return false;
+    if (toWater({ x, y }) < -WATER_SIGHT) return false;
+    return [-1, -0.5, 0, 0.5, 1].some((share) =>
+      [90, 190, 290, 390, 480].some((far) => {
+        const way = face + Math.min(side, 1.4) * share;
+        return toWater({ x: x + Math.cos(way) * far, y: y + Math.sin(way) * far }) > 0;
+      }),
+    );
+  }
+
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const paceOf = watchPace();
 
   return {
@@ -292,7 +360,7 @@ export async function createScene() {
       if (renderer.domElement.width !== wide || renderer.domElement.height !== tall) renderer.setSize(wide, tall, false);
       const eye = eyeOf(game);
       placeCamera(eye, width, height);
-      update(game, eye);
+      drawMirror(update(game, eye), wide, tall);
       renderer.render(scene, camera);
       return renderer.domElement;
     },
@@ -301,9 +369,24 @@ export async function createScene() {
       applyColors(next);
       placeCamera({ x: MAP / 2, y: MAP / 2 + 700, z: 400, face: -Math.PI / 2, pitch: -0.3, angle: 1, away: 100 }, 16, 9);
       await renderer.compileAsync(scene, camera);
-      // One small picture sends every shape and shadow to the graphics card.
+      await pause();
+      // The mirror keeps more shades than a screen, so it needs its own programs.
+      renderer.setRenderTarget(mirror.target);
+      const compiled = renderer.compileAsync(scene, camera);
+      renderer.setRenderTarget(null);
+      await compiled;
+      // Small pictures send every shape and shadow to the graphics card.
       renderer.setSize(64, 36, false);
-      renderer.render(scene, camera);
+      mirror.layers.set(IN_MIRROR);
+      mirror.aim(camera, waterline, up);
+      const [still, ...others] = island.root.children;
+      await sendInParts([...still.children, ...others, ...people.map(({ root }) => root), camera], () => {
+        renderer.shadowMap.needsUpdate = true;
+        renderer.render(scene, camera);
+        mirror.draw(renderer, scene, 32, 18);
+      });
+      renderer.shadowMap.needsUpdate = true;
+      await caughtUp(renderer);
     },
   };
 }

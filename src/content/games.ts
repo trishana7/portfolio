@@ -163,6 +163,7 @@ export const games: GameInfo[] = [
       { name: "The circle", text: "It keeps closing. Outside it, the storm hurts you" },
       { name: "Hiding", text: "Bushes hide you until you shoot" },
       { name: "Red marks", text: "They point to whoever is shooting nearby" },
+      { name: "Look speed", text: "Too fast or too slow? Set it with the slider below the game" },
     ],
   },
   {
@@ -197,6 +198,7 @@ export const games: GameInfo[] = [
       { name: "Time", text: "Take as long as you like. Nobody else is in danger" },
       { name: "Wrong answers", text: "You hear which part is wrong, and go on. The first try is worth three stars, then two, then one" },
       { name: "Your notebook", text: "Saved all the time, so you can come back later" },
+      { name: "Look speed", text: "Too fast or too slow? Set it with the slider below the game" },
     ],
   },
 ];

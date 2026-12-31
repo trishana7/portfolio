@@ -1,13 +1,17 @@
 import * as THREE from "three";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 import { toggleTheme, watchTheme } from "@/lib/theme";
 
 import { createCat } from "./cat";
 import { createGirl } from "./girl";
+import { dress } from "./dress";
+import { createMirror } from "./mirror";
+import { watchPace } from "./pace";
 import { createPainter } from "./paint";
-import { createBooks, createLamp, createLaptop, createMoth, createMug, createPlant, createStringLights, createWindow } from "./room";
-import { add, clay, ease } from "./shapes";
+import { caughtUp, pause, rest, sendInParts } from "./rest";
+import { createBooks, createDesk, createLamp, createLaptop, createMoth, createMug, createPlant, createStringLights, createWindow } from "./room";
+import { add, ease } from "./shapes";
+import { createSurfaces, type Surface, type Surfaces } from "./surfaces";
 
 /** Where the middle of the desk goes on screen, and how many pixels one unit takes. */
 export type Framing = { x: number; y: number; unit: number; compact?: boolean };
@@ -22,10 +26,14 @@ export type Stage = {
 
 const DISTANCE = 12;
 const FACE_HEIGHT = 1.75;
+const MADE_OF: Surface[] = ["plain", "plaster", "wood", "cloth", "knit", "rug", "leather", "stone", "leaf", "metal", "paper", "skin", "hair", "fur"];
+const UP = new THREE.Vector3(0, 1, 0);
+const MIDDLE = new THREE.Vector3();
 
 // Starting 3D is slow, so it happens once. The pages take turns with one
 // canvas, and each scene is kept for the next visit.
 let renderer: THREE.WebGLRenderer | undefined;
+let surfaces: Promise<Surfaces> | undefined;
 const building = new Map<View, Promise<Stage>>();
 const built = new Map<View, Stage>();
 
@@ -48,11 +56,6 @@ export function loadStage(view: View) {
   return stage;
 }
 
-/** Lets the browser draw and react before the next piece of work. */
-function pause() {
-  return new Promise<void>((resolve) => setTimeout(resolve));
-}
-
 function getRenderer() {
   if (renderer) return renderer;
   renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
@@ -69,6 +72,8 @@ async function buildStage(view: View): Promise<Stage> {
   const renderer = getRenderer();
   const canvas = renderer.domElement;
   await pause();
+  surfaces ??= createSurfaces(renderer, MADE_OF);
+  const sheets = await surfaces;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 1, 60);
@@ -93,36 +98,37 @@ async function buildStage(view: View): Promise<Stage> {
   scene.add(sky, key, moon, screen);
 
   const desk = view === "desk";
-  const girl = createGirl(desk ? "type" : "rest");
-  await pause();
+  const girl = await createGirl(desk ? "type" : "rest");
   girl.root.position.set(desk ? 0 : -0.75, 0, -1.1);
-  const cat = createCat();
+  const cat = await createCat();
   cat.root.position.set(desk ? 1.5 : 1, 0, desk ? 0.1 : -0.2);
   cat.root.scale.setScalar(desk ? 0.92 : 1.05);
   scene.add(girl.root, cat.root);
-  await pause();
+  await rest();
 
   const lamp = createLamp();
+  await rest();
   const moth = createMoth();
   const outside = createWindow();
+  await pause();
   const lights = createStringLights(-1.75, 4.8);
   lights.position.set(0, 4.85, -2.7);
   const mug = createMug();
-  await pause();
+  await rest();
+  const table = createDesk();
+  await rest();
   if (desk) {
     const laptop = createLaptop();
+    await rest();
     laptop.position.set(0, 0, 0.15);
     lamp.root.position.set(-1.72, 0, -0.35);
     mug.root.position.set(-1.0, 0, 0.55);
     const plant = createPlant();
     plant.position.set(-3.35, 0, -0.2);
+    await rest();
     const books = createBooks();
     books.position.set(-5.1, 0, -0.1);
-    scene.add(laptop, lamp.root, mug.root, plant, books, outside.root, lights, moth.root);
-
-    const top = new RoundedBoxGeometry(60, 0.16, 3.4, 3, 0.04);
-    add(scene, top, clay("--wood-edge"), { at: [0, -0.08, -0.35] });
-    add(scene, new THREE.BoxGeometry(60, 4, 0.1), clay("--wood"), { at: [0, -2.1, 1.15] });
+    scene.add(laptop, lamp.root, mug.root, plant, books, outside.root, lights, moth.root, table.root);
   } else {
     // The page draws this desk. She stands behind it, so an invisible sheet,
     // drawn after the cat and before her, hides her below the desk's edge.
@@ -132,6 +138,20 @@ async function buildStage(view: View): Promise<Stage> {
       part.renderOrder = 2;
     });
   }
+
+  // Every surface, and a polished top that shows what stands on it.
+  const mirror = createMirror({ soft: true });
+  /** What shiny things show of the room: the desk, the wall and what is above. */
+  const around = { value: [0, 1, 2].map(() => new THREE.Color()) };
+  const walls = [0, 1, 2].map(() => new THREE.Color());
+  const fade = { value: 0 };
+  const seen = new Set<THREE.Material>();
+  scene.traverse((part) => {
+    if (!(part instanceof THREE.Mesh) || seen.has(part.material)) return;
+    seen.add(part.material);
+    const { made } = part.material.userData;
+    if (made) dress(part.material, { surfaces: sheets, around, ...(part.material === table.top ? { mirror } : { fade }) }, { made });
+  });
 
   const painter = createPainter(scene);
   outside.repaint();
@@ -149,6 +169,8 @@ async function buildStage(view: View): Promise<Stage> {
   let visible = false;
   let greetAt = 0;
   let shadowsOld = false;
+  const paceOf = watchPace();
+  let sharp = 1;
 
   function light() {
     lamp.setPower(power);
@@ -156,9 +178,30 @@ async function buildStage(view: View): Promise<Stage> {
     key.intensity = desk ? 0.3 + power * 1.5 : 1.7;
     moon.intensity = desk ? 2.1 - power * 1.1 : 0.8;
     screen.intensity = desk ? 2 - power * 1.6 : 0;
+    const bright = desk ? 0.5 + power * 0.5 : 1;
+    around.value.forEach((color, i) => color.copy(walls[i]).multiplyScalar(bright));
   }
 
-  function resize() {
+  /** The colours of the wall behind, from the page. */
+  function matchWalls(host: HTMLElement) {
+    const style = getComputedStyle(host);
+    ["--wood", "--wall-low", "--wall-top"].forEach((name, i) => walls[i].set(style.getPropertyValue(name).trim() || "#71537c"));
+  }
+
+  /** Draws the room as the top of the desk shows it. */
+  function drawMirror(width: number, height: number) {
+    const { visible } = table.root;
+    mirror.aim(camera, MIDDLE, UP);
+    table.root.visible = false;
+    scene.background = around.value[1];
+    fade.value = 0.62;
+    mirror.draw(renderer, scene, Math.ceil(width / 2), Math.ceil(height / 2));
+    fade.value = 0;
+    scene.background = null;
+    table.root.visible = visible;
+  }
+
+  function fit() {
     const { width, height } = canvas.getBoundingClientRect();
     if (!width || !height) return;
     const { x, y, unit, compact } = frame(width, height);
@@ -166,7 +209,7 @@ async function buildStage(view: View): Promise<Stage> {
     lights.visible = !compact;
     outside.root.scale.setScalar(compact ? 0.62 : 0.94);
     outside.root.position.set(compact ? 1.42 : 1.72, compact ? 1.9 : 2.95, -2.6);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5) * sharp);
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(height / unit / 2 / DISTANCE));
@@ -177,6 +220,10 @@ async function buildStage(view: View): Promise<Stage> {
     const originX = ((origin.x + 1) / 2) * width;
     const originY = ((1 - origin.y) / 2) * height;
     camera.setViewOffset(width, height, originX - x, originY - y, width, height);
+  }
+
+  function resize() {
+    fit();
     draw(0);
   }
 
@@ -216,6 +263,8 @@ async function buildStage(view: View): Promise<Stage> {
     // Shadows are half of the work. Every second frame is often enough.
     shadowsOld = !dt || !shadowsOld;
     renderer.shadowMap.needsUpdate = shadowsOld;
+    // The desk has the other turn.
+    if (desk && (!dt || !shadowsOld)) drawMirror(canvas.width, canvas.height);
     renderer.render(scene, camera);
   }
 
@@ -225,6 +274,12 @@ async function buildStage(view: View): Promise<Stage> {
     if (greetAt && clock > greetAt) {
       greetAt = 0;
       girl.wave(clock);
+    }
+    // Slow computers get a picture that is a little less sharp.
+    const quality = paceOf();
+    if (quality !== sharp) {
+      sharp = quality;
+      fit();
     }
     draw(dt);
     handle = requestAnimationFrame(loop);
@@ -294,7 +349,32 @@ async function buildStage(view: View): Promise<Stage> {
 
   // The graphics card prepares the materials while the page stays usable.
   light();
-  await renderer.compileAsync(scene, camera);
+  const ready = [renderer.compileAsync(scene, camera)];
+  if (desk) {
+    await pause();
+    // The mirror keeps more shades than a screen, so it needs its own programs.
+    renderer.setRenderTarget(mirror.target);
+    ready.push(renderer.compileAsync(scene, camera));
+    renderer.setRenderTarget(null);
+  }
+  await Promise.all(ready);
+  // From further back, everything is in sight. Only one dot is drawn, as another
+  // page may still show its picture.
+  camera.fov = 80;
+  camera.updateProjectionMatrix();
+  await pause();
+  await sendInParts(
+    scene.children.filter((part) => !(part instanceof THREE.Light)),
+    () => {
+      renderer.setScissor(0, 0, 1, 1);
+      renderer.setScissorTest(true);
+      renderer.shadowMap.needsUpdate = true;
+      renderer.render(scene, camera);
+      renderer.setScissorTest(false);
+      if (desk) drawMirror(16, 16);
+    },
+  );
+  await caughtUp(renderer);
 
   return {
     show(host, framing) {
@@ -307,11 +387,13 @@ async function buildStage(view: View): Promise<Stage> {
       painter.mix();
       painter.update(0);
       outside.repaint();
+      matchWalls(host);
       resize();
 
       const unwatch = watchTheme(() => {
         painter.mix();
         outside.repaint();
+        matchWalls(host);
         if (still.matches) draw(0);
       });
       sizes.observe(canvas);
