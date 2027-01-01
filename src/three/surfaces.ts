@@ -263,9 +263,10 @@ const recipes = {
     span: 16,
     draw: /* glsl */ `
       float lock = noise(uv * vec2(2., 15.) + vec2(0., noise(uv * vec2(3., 4.), vec2(3., 4.))), vec2(2., 15.));
+      float thread = noise(uv * vec2(3., 48.) + lock * vec2(0., 2.), vec2(3., 48.));
       float strand = noise(uv * vec2(4., 130.), vec2(4., 130.));
-      h = lock * 4.5 + strand * 1.5;
-      t = .64 + lock * .28 + strand * .26;
+      h = lock * 4.5 + thread * 3. + strand * 1.5;
+      t = .55 + lock * .24 + thread * .26 + strand * .22;
       r = .34 + strand * .16;`,
   },
   fur: {

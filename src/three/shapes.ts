@@ -370,7 +370,21 @@ export function sheet(at: (u: number, v: number) => Vec, across: number, along: 
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute(spots, 2));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
+  // Where the sheet closes, both edges get the same light. Otherwise it has a visible seam.
+  for (let j = 0; j <= along; j++) seal(geometry, j * (across + 1), j * (across + 1) + across);
+  for (let i = 0; i <= across; i++) seal(geometry, i, along * (across + 1) + i);
   return geometry;
+}
+
+const one = new THREE.Vector3();
+const two = new THREE.Vector3();
+
+function seal({ attributes: { position, normal } }: THREE.BufferGeometry, i: number, j: number) {
+  one.fromBufferAttribute(position, i);
+  if (one.distanceToSquared(two.fromBufferAttribute(position, j)) > 1e-10) return;
+  one.fromBufferAttribute(normal, i).add(two.fromBufferAttribute(normal, j)).normalize();
+  normal.setXYZ(i, one.x, one.y, one.z);
+  normal.setXYZ(j, one.x, one.y, one.z);
 }
 
 export function ball(radius: number, detail = 32) {
@@ -419,6 +433,51 @@ export function strand(points: Vec[], radii: number[], sides = 14, steps = 36) {
   geometry.computeVertexNormals();
   // For its surface: how long it is, and how thick.
   geometry.userData.strand = { long: curve.getLength(), thick: radii.reduce((sum, r) => sum + r, 0) / radii.length };
+  return geometry;
+}
+
+/** A strand that swells evenly and has round tips, for what is seen from close by. */
+export function lock(points: Vec[], radii: number[], sides: number, steps: number) {
+  const curve = new THREE.CatmullRomCurve3(points.map((point) => new THREE.Vector3(...point)));
+  curve.arcLengthDivisions = Math.max(24, points.length * 8);
+  const long = curve.getLength();
+  const frames = curve.computeFrenetFrames(steps);
+  const thick = (n: number) => radii[THREE.MathUtils.clamp(n, 0, radii.length - 1)];
+  /** A smooth line through all the radii. */
+  const swell = (place: number) => {
+    const n = Math.min(Math.floor(place), radii.length - 2);
+    const f = place - n;
+    const [a, b, c, d] = [thick(n - 1), thick(n), thick(n + 1), thick(n + 2)];
+    return Math.max(0.001, b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))));
+  };
+  // The tips are half a ball, so they need more rings.
+  const [start, end] = [radii[0], radii[radii.length - 1]].map((radius) => Math.min(0.2, radius / long));
+  const tip = [0, 1, 2, 3].map((n) => 1 - Math.cos((n * Math.PI) / 8));
+  const even = Array.from({ length: steps - 1 }, (_, i) => (i + 1) / steps).filter((u) => u > start && u < 1 - end);
+  const stops = [...tip.map((part) => part * start), ...even, ...tip.map((part) => 1 - part * end).reverse()];
+  const rings = stops.map((u) => {
+    const t = curve.getUtoTmapping(u);
+    const n = Math.min(Math.floor(u * steps), steps - 1);
+    const between = (ways: THREE.Vector3[]) => ways[n].clone().lerp(ways[n + 1], u * steps - n).normalize();
+    const near = Math.min(1, u / start, (1 - u) / end);
+    return {
+      t,
+      center: curve.getPoint(t),
+      wide: between(frames.normals),
+      high: between(frames.binormals),
+      radius: swell(t * (radii.length - 1)) * Math.sqrt(1 - (1 - near) ** 2),
+    };
+  });
+  const last = rings.length - 1;
+  const spot = new THREE.Vector3();
+  const geometry = sheet((u, v) => {
+    const { center, wide, high, radius } = rings[Math.round(v * last)];
+    const angle = u * Math.PI * 2;
+    return spot.copy(center).addScaledVector(wide, Math.cos(angle) * radius).addScaledVector(high, Math.sin(angle) * radius).toArray();
+  }, sides, last);
+  const { uv } = geometry.attributes;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, rings[Math.floor(i / (sides + 1))].t, uv.getX(i));
+  geometry.userData.strand = { long, thick: radii.reduce((sum, r) => sum + r, 0) / radii.length };
   return geometry;
 }
 

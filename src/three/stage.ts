@@ -26,6 +26,8 @@ export type Stage = {
 
 const DISTANCE = 12;
 const FACE_HEIGHT = 1.75;
+/** A simple graphics card can draw this many 60 times a second. */
+const MANY_DOTS = 2_200_000;
 const MADE_OF: Surface[] = ["plain", "plaster", "wood", "cloth", "knit", "rug", "leather", "stone", "leaf", "metal", "paper", "skin", "hair", "fur"];
 const UP = new THREE.Vector3(0, 1, 0);
 const MIDDLE = new THREE.Vector3();
@@ -168,9 +170,9 @@ async function buildStage(view: View): Promise<Stage> {
   let handle = 0;
   let visible = false;
   let greetAt = 0;
-  let shadowsOld = false;
+  let turn = 0;
   const paceOf = watchPace();
-  let sharp = 1;
+  let pace = 1;
 
   function light() {
     lamp.setPower(power);
@@ -201,16 +203,28 @@ async function buildStage(view: View): Promise<Stage> {
     table.root.visible = visible;
   }
 
+  /** How many dots to draw for each pixel of the page. With fewer than the screen has, she looks blurred. */
+  function sharpness(width: number, height: number) {
+    const screen = window.devicePixelRatio || 1;
+    // The small picture is quick to draw, so it gets some more on simple screens.
+    if (!desk && screen < 1.5 && pace === 1) return screen * 1.5;
+    // Slow computers only draw fewer on very large screens, and on phones, which have more than anyone can see.
+    const least = Math.min(screen, 1.5, Math.sqrt(MANY_DOTS / (width * height)));
+    return Math.max(least, Math.min(screen, 2) * pace);
+  }
+
   function fit() {
-    const { width, height } = canvas.getBoundingClientRect();
+    const { left, top, width, height } = canvas.getBoundingClientRect();
     if (!width || !height) return;
     const { x, y, unit, compact } = frame(width, height);
     // Under the text there is only room for a small window.
     lights.visible = !compact;
     outside.root.scale.setScalar(compact ? 0.62 : 0.94);
     outside.root.position.set(compact ? 1.42 : 1.72, compact ? 1.9 : 2.95, -2.6);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5) * sharp);
-    renderer.setSize(width, height, false);
+    // The browser puts the edges on whole dots. Any other size would be stretched a little, and blurred.
+    const sharp = sharpness(width, height);
+    const dots = (from: number, long: number) => Math.round((from + long) * sharp) - Math.round(from * sharp);
+    renderer.setSize(dots(left + window.scrollX, width), dots(top + window.scrollY, height), false);
     camera.aspect = width / height;
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(height / unit / 2 / DISTANCE));
     camera.clearViewOffset();
@@ -260,11 +274,11 @@ async function buildStage(view: View): Promise<Stage> {
       moth.root.rotation.z = dt ? THREE.MathUtils.clamp((before - moth.root.position.x) / dt / 3, -0.9, 0.9) : 0;
       moth.root.rotation.x = -0.35;
     }
-    // Shadows are half of the work. Every second frame is often enough.
-    shadowsOld = !dt || !shadowsOld;
-    renderer.shadowMap.needsUpdate = shadowsOld;
-    // The desk has the other turn.
-    if (desk && (!dt || !shadowsOld)) drawMirror(canvas.width, canvas.height);
+    // Shadows and the mirror are half of the work, so they take turns. Slow computers do them less often.
+    const turns = pace < 1 ? 4 : 2;
+    turn = (turn + 1) % turns;
+    renderer.shadowMap.needsUpdate = !dt || turn === 0;
+    if (desk && (!dt || turn === turns / 2)) drawMirror(canvas.width, canvas.height);
     renderer.render(scene, camera);
   }
 
@@ -275,12 +289,9 @@ async function buildStage(view: View): Promise<Stage> {
       greetAt = 0;
       girl.wave(clock);
     }
-    // Slow computers get a picture that is a little less sharp.
-    const quality = paceOf();
-    if (quality !== sharp) {
-      sharp = quality;
-      fit();
-    }
+    const before = pace;
+    pace = paceOf();
+    if (pace !== before) fit();
     draw(dt);
     handle = requestAnimationFrame(loop);
   }
