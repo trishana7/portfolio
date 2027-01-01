@@ -1,0 +1,27 @@
+[
+  {
+    "title": "UI/UX Designing Workshop",
+    "provider": "Evolve IT Hub",
+    "date": "2024-07"
+  },
+  {
+    "title": "AWS Cloud Practitioner Essentials",
+    "provider": "Simplilearn",
+    "date": "2024-06"
+  },
+  {
+    "title": "Responsive Web Design",
+    "provider": "freeCodeCamp",
+    "date": "2024-06"
+  },
+  {
+    "title": "React JS Tutorial",
+    "provider": "Great Learning",
+    "date": "2024-06"
+  },
+  {
+    "title": "Introduction to Front End Development",
+    "provider": "Simplilearn",
+    "date": "2024-06"
+  }
+]

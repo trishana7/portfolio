@@ -8,3 +8,10 @@ const monthYear = new Intl.DateTimeFormat("en", {
 export function formatMonth(value: string) {
   return monthYear.format(new Date(`${value}-01T00:00:00Z`));
 }
+
+const numbers = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+
+/** Turns 6 into "six". Numbers above twelve stay as they are. */
+export function inWords(value: number) {
+  return numbers[value] ?? String(value);
+}

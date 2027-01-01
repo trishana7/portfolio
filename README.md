@@ -52,24 +52,25 @@ and controls. The guests, clues and story of Who Was the Killer? are in `cases.t
 
 ## Change your details
 
-All personal content is in `src/content`. The window on the home page looks out on Kathmandu;
-it is drawn in `src/three/room.ts`.
+Run `pnpm dev` and open http://localhost:3005/admin. There you can change your profile, CV, projects, jobs, education,
+training, services and skills. Commit and push afterwards to put the changes online.
 
-| File | What to edit |
+The password is `ADMIN_PASSWORD` in the file `.env.local`, which git ignores. Put the line `ADMIN_PASSWORD=your-password`
+there on a new computer, or change it to have a new password. You stay logged in for 12 hours.
+
+Only your own computer can open the page, because `pnpm dev` only listens to it (`-H localhost` in `package.json`). The
+page is not part of the published site, because its file name ends in `.dev.tsx` (see `next.config.ts`).
+
+| Place | What is in it |
 | --- | --- |
-| `profile.ts` | Name, role, headline, bio, location, email, phone, social links, CV, site address |
-| `experience.ts` | Jobs, newest first, education and training |
-| `services.ts` | What you offer, shown on the About page |
-| `projects.ts` | Projects and what is on their pages. The first two are on the home page |
-| `skills.ts` | Skill groups and notes |
+| `src/content/data` | Your details, one file for each part of the admin page. You can edit them by hand too |
+| `src/admin/fields.ts` | What the admin page can change. A new field goes here and in `src/content/types.ts` |
+| `src/admin/check.ts` | What counts as a mistake, such as a link without https:// |
+| `public/pictures` | Project pictures that you added |
 
-**CV:** replace `public/trishana-rai-cv.pdf` with a newer file of the same name. The button uses `cvUrl` in `profile.ts`.
+The window on the home page looks out on Kathmandu; it is drawn in `src/three/room.ts`.
 
-**Project screenshots:** put the image in `public/` and change the project's `cover` to
-`{ kind: "image", src: "/clickbooks.png", alt: "Describe the screenshot" }`.
-
-**Address:** `siteUrl` in `profile.ts` is `https://trishana-rai.vercel.app`. Change it if the site is published somewhere else.
-Set `isPlaceholder` to `true` to ask search engines not to list the site.
+**Address:** the profile says `https://trishana-rai.vercel.app`. Change it there if the site is published somewhere else.
 
 ## Colours and fonts
 
