@@ -6,9 +6,11 @@ import { add, frond, group, limb, sheet, softBox, turned, type Vec } from "@/thr
 import type { Wall } from "../walls";
 import { HALL, type RoomName } from "./house";
 import type { Kit } from "./kit";
+import { moreRooms } from "./more-rooms";
 import type { WallParts } from "./rooms";
 
-export function createFurniture(kit: Kit, { rug, windowAt, picture, glass }: WallParts) {
+export function createFurniture(kit: Kit, parts: WallParts) {
+  const { rug, windowAt, picture, glass } = parts;
   const { tint, block, pillow, post, ball, spin, leg, panel, drawer, knob, feet, bookcase, plant, chair } = kit;
   const { trim, wood, edge, dark, china, linen, paper, ebony, iron, steel, brass, leaves, glow, soil } = kit;
 
@@ -61,7 +63,8 @@ export function createFurniture(kit: Kit, { rug, windowAt, picture, glass }: Wal
     }
   }
 
-  const rooms: Record<RoomName, (home: THREE.Object3D) => void> = {
+  const more = moreRooms(kit, parts, { candle, tableLamp, books });
+  const rooms: Record<Exclude<RoomName, keyof typeof more>, (home: THREE.Object3D) => void> = {
     kitchen(home) {
       const front = tint("edge", "wood");
       const top = tint("cream", { of: "marble", rough: 0.9 });
@@ -186,16 +189,6 @@ export function createFurniture(kit: Kit, { rug, windowAt, picture, glass }: Wal
       // An armchair in the corner.
       sofa(home, { x: 238, y: 190, w: 52, h: 52 }, 1, tint("deep", "leather"), tint("deep", "leather"));
       pillow(home, tint("bold", "cloth"), { x: 262, y: 206, w: 10, h: 21 }, 23, 42, 4.4, 1.6);
-      // Mr. Rana, under a sheet with folds.
-      const lumps = [[116, 150, 11, 10, 13], [140, 151, 24, 15, 13.4], [168, 151, 27, 12, 11.6], [189, 151, 8, 10, 12.6]];
-      add(home, sheet((u, v) => {
-        const [x, y] = [98 + u * 104, 174 - v * 46];
-        let high = 0;
-        for (const [cx, cy, rx, ry, up] of lumps) high = Math.max(high, up * Math.max(0, 1 - ((x - cx) / (rx * 1.35)) ** 2 - ((y - cy) / (ry * 1.35)) ** 2) ** 0.6);
-        const edgeOf = Math.min(u, 1 - u, v, 1 - v);
-        const fold = Math.sin(x * 0.42 + Math.sin(y * 0.21) * 2.4) * 0.5 + Math.sin(y * 0.55 + x * 0.12) * 0.36;
-        return [x + Math.sin(v * 15) * 1.6, 1.2 + high + fold * (0.25 + Math.min(1, high / 7)) * Math.min(1, edgeOf * 14), y + Math.sin(u * 23) * 1.4];
-      }, 44, 26), paints(kit, "#f1ebe2", 1, "cloth"));
     },
 
     bedroom(home) {
@@ -567,7 +560,22 @@ export function createFurniture(kit: Kit, { rug, windowAt, picture, glass }: Wal
     },
   };
 
-  return rooms;
+  return { ...rooms, ...more };
+}
+
+/** Somebody under a sheet with folds. Their middle is at the origin. */
+export function createLying(kit: Kit) {
+  const lumps = [[-34, 0, 11, 10, 13], [-10, 1, 24, 15, 13.4], [18, 1, 27, 12, 11.6], [39, 1, 8, 10, 12.6]];
+  const root = new THREE.Group();
+  add(root, sheet((u, v) => {
+    const [x, y] = [u * 104 - 52, 24 - v * 46];
+    let high = 0;
+    for (const [cx, cy, rx, ry, up] of lumps) high = Math.max(high, up * Math.max(0, 1 - ((x - cx) / (rx * 1.35)) ** 2 - ((y - cy) / (ry * 1.35)) ** 2) ** 0.6);
+    const edgeOf = Math.min(u, 1 - u, v, 1 - v);
+    const fold = Math.sin(x * 0.42 + Math.sin(y * 0.21) * 2.4) * 0.5 + Math.sin(y * 0.55 + x * 0.12) * 0.36;
+    return [x + Math.sin(v * 15) * 1.6, 1.2 + high + fold * (0.25 + Math.min(1, high / 7)) * Math.min(1, edgeOf * 14), y + Math.sin(u * 23) * 1.4];
+  }, 44, 26), paints(kit, "#f1ebe2", 1, "cloth"));
+  return root;
 }
 
 /** A plain colour, on something. */

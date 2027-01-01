@@ -1,7 +1,7 @@
 // You and your rivals in 3D, and what they carry.
 import * as THREE from "three";
 
-import { add, cushion, ease, framed, fuse, group, limb, sheet, softBox, strand, turned, type Vec } from "@/three/shapes";
+import { add, cushion, ease, framed, group, limb, sheet, softBox, strand, turned, type Vec } from "@/three/shapes";
 
 import { LAMP } from "../canvas";
 import { type Paints, smallParts } from "../paints";
@@ -17,8 +17,18 @@ const SHOULDERS = 50;
 /** Parts smaller than this are left out when someone is far away. */
 const SMALL = 2.7;
 
-/** A gun that points along +x, held at its origin. */
+const built = new WeakMap<Paints<Scenery>, Map<GunName, THREE.Group>>();
+
+/** A gun that points along +x, held at its origin. Each kind is built once, and the others share its shapes. */
 export function createGun(paints: Paints<Scenery>, kind: GunName) {
+  const guns = built.get(paints) ?? new Map<GunName, THREE.Group>();
+  built.set(paints, guns);
+  const gun = guns.get(kind) ?? buildGun(paints, kind);
+  guns.set(kind, gun);
+  return gun.clone();
+}
+
+function buildGun(paints: Paints<Scenery>, kind: GunName) {
   const gun = new THREE.Group();
   const metal = paints.plain(METAL, { of: "metal", rough: 1.5, span: 16 });
   const bright = paints.plain("#8f8a94", { of: "metal", rough: 1.2, span: 16 });
@@ -403,6 +413,6 @@ export function createParachute(paints: Paints<Scenery>) {
     limb(root, [Math.cos(i * wide) * 3, 58, -Math.sin(i * wide) * 9], [x, y, z], 0.34, rope);
   }
   for (const side of [-1, 1]) limb(root, [0, 48, side * 7], [0, 58, side * 9], 0.8, rope);
-  fuse(root);
+  paints.join(root);
   return root;
 }

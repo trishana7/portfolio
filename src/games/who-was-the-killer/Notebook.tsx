@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { clashOf, fitsOf, getGuest, type Guess, hasAsked, MOST_STARS, reasonsOf, starsFor, type Verdict, weaponsOf } from "./engine";
+import { clashesOf, fitsOf, getGuest, type Guess, hasAsked, MOST_STARS, reasonsOf, starsFor, type Verdict, weaponsOf } from "./engine";
 import type { Case } from "./cases";
 import { Panel } from "./Panel";
 import { Portrait } from "./Portrait";
@@ -60,9 +60,9 @@ function Guests({ known }: { known: Known }) {
   return (
     <ul className="grid gap-3 sm:grid-cols-2">
       {guests.map((guest) => {
-        const clash = clashOf(known, guest.id);
+        const clashes = clashesOf(known, guest.id);
         return (
-          <li key={guest.id} className={`rounded-xl border-2 bg-raised p-4 ${clash ? "border-accent" : "border-line"}`}>
+          <li key={guest.id} className={`rounded-xl border-2 bg-raised p-4 ${clashes.length ? "border-accent" : "border-line"}`}>
             <div className="flex items-center gap-3">
               <Portrait guest={guest} className="w-14 shrink-0" />
               <p className="leading-snug">
@@ -80,13 +80,16 @@ function Guests({ known }: { known: Known }) {
                       ✓ {note}
                     </span>
                   ))}
-                  {clash && <span className="block font-semibold text-accent-text">✗ {clash.note}</span>}
-                  {clash &&
-                    (clash.cleared ? (
-                      <span className="block font-semibold">{clash.now}</span>
-                    ) : (
-                      <span className="block">Show it to {guest.name}, and see what happens.</span>
-                    ))}
+                  {clashes.map(({ thing, note, now, cleared }) => (
+                    <span key={thing} className="block">
+                      <span className="block font-semibold text-accent-text">✗ {note}</span>
+                      {cleared ? (
+                        <span className="block font-semibold">{now}</span>
+                      ) : (
+                        <span className="block">Show it to {guest.name}, and see what happens.</span>
+                      )}
+                    </span>
+                  ))}
                 </dd>
               </div>
               <div>

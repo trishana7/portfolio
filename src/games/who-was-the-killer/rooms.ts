@@ -10,9 +10,9 @@ import { add, framed, fuse, group, limb, moulding, sheet, softDisc, turned, type
 import { LAMP } from "../canvas";
 import type { Paints } from "../paints";
 import type { Wall } from "../walls";
-import type { Thing } from "./cases";
+import type { Case, Outside } from "./cases";
 import type { Colors } from "./colors";
-import { createFurniture } from "./furnish";
+import { createFurniture, createLying } from "./furnish";
 import { DOOR, furniture, HIGH, type House, type Room, type RoomName, spotOf, THICK, WIDE } from "./house";
 import { createKit, FLAT } from "./kit";
 import { LAMP_HIGH, lampsOf, MOON, shineOf } from "./shine";
@@ -42,15 +42,31 @@ export type WallParts = {
 /** A mirror on a wall: where its corners are, and which way it looks. */
 export type Glass = { own: RoomName; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; corners: THREE.Vector3[]; facing: THREE.Vector3 };
 
-export function createRooms(paints: Paints<Colors>, house: House, things: Thing[], light: Shared<THREE.Color[]>) {
+/** A room that is built. It can stand at any place in any house. */
+type Home = {
+  root: THREE.Group;
+  room: Room;
+  /** What it is lit by, which depends on where it stands. */
+  look: THREE.Material;
+  moon: Shared<THREE.Vector3>;
+  lamps: Shared<THREE.Vector3[]>;
+  around: Shared<THREE.Color[]>;
+  /** Its smallest things, which you only see from nearby. */
+  fine?: THREE.Object3D;
+  glasses: Glass[];
+};
+
+/** All rooms are kept, so that the next house only needs those that it has and no other house had. */
+export function createRooms(paints: Paints<Colors>, light: Shared<THREE.Color[]>) {
   const root = new THREE.Group();
   const kit = createKit(paints);
-  const { tint, random, block, post, ball, spin, panel, knob } = kit;
+  const { tint, random, shuffle, block, post, ball, spin, panel, knob } = kit;
   const { trim, wood, edge, china, linen, brass, leaves, glow } = kit;
   const ceiling = tint("ceiling", "plaster");
   const boards = [0, 1, 2].map((i) => paints.matt((p) => p.planks[i], { of: "board", mirror: 1 }));
   const halo = softDisc(LAMP, 0.34);
-  const glasses: Glass[] = [];
+  /** The mirrors of the room that is being built. */
+  let panes: Glass[] = [];
 
   const view = document.createElement("canvas");
   view.width = view.height = 256;
@@ -62,23 +78,33 @@ export function createRooms(paints: Paints<Colors>, house: House, things: Thing[
   const rainMap = new THREE.CanvasTexture(drops);
   rainMap.wrapS = rainMap.wrapT = THREE.RepeatWrapping;
   const rain = new THREE.MeshBasicMaterial({ map: rainMap, transparent: true, opacity: 0.5, depthWrite: false });
-  const wet = drops.getContext("2d");
-  if (wet) {
-    wet.strokeStyle = "#dfe6ff";
+  /** Rain runs down the windows, or snow falls behind them. */
+  function drawWeather(snow: boolean) {
+    const wet = drops.getContext("2d");
+    if (!wet) return;
+    wet.clearRect(0, 0, 128, 128);
+    wet.strokeStyle = wet.fillStyle = snow ? "#ffffff" : "#dfe6ff";
     wet.lineCap = "round";
+    shuffle(3);
     for (let i = 0; i < 34; i++) {
       const x = random() * 128;
       const y = random() * 128;
+      const long = 12 + random() * 10;
       wet.globalAlpha = 0.25 + random() * 0.5;
       wet.lineWidth = 0.8 + random() * 0.8;
       // Twice, so that the picture goes on where it ends.
       for (const up of [0, -128]) {
         wet.beginPath();
+        if (snow) wet.ellipse(x, y + up + 4, long * 0.12, long * 0.12, 0, 0, Math.PI * 2);
         wet.moveTo(x, y + up);
-        wet.lineTo(x - 3, y + up + 12 + random() * 10);
-        wet.stroke();
+        if (snow) wet.fill();
+        else {
+          wet.lineTo(x - 3, y + up + long);
+          wet.stroke();
+        }
       }
     }
+    rainMap.needsUpdate = true;
   }
 
   /** A flat piece of wall. Tiles are as large as asked. */
@@ -368,7 +394,8 @@ export function createRooms(paints: Paints<Colors>, house: House, things: Thing[
         }`,
     });
     const mesh = add(side, geometry, material, { at: [x, y, out], shadow: false }) as Glass["mesh"];
-    glasses.push({ own, mesh, corners: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([dx, dy]) => new THREE.Vector3((dx * w) / 2, (dy * h) / 2, 0)), facing: new THREE.Vector3(0, 0, 1) });
+    mesh.userData = { w, h };
+    panes.push({ own, mesh, corners: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([dx, dy]) => new THREE.Vector3((dx * w) / 2, (dy * h) / 2, 0)), facing: new THREE.Vector3(0, 0, 1) });
   };
 
   const furnish = createFurniture(kit, { rug, windowAt, picture, glass });
@@ -380,6 +407,10 @@ export function createRooms(paints: Paints<Colors>, house: House, things: Thing[
     bathroom: china,
     "garden room": edge,
     hall: tint("cloth", "cloth"),
+    "boat room": tint("paint", { of: "metal", rough: 1.1 }),
+    "dining room": tint("cream", "cloth"),
+    office: kit.plain("#4c7355", { of: "plain", rough: 0.4 }),
+    "tea room": tint("soft", { of: "paper", rough: 1.2 }),
   };
   const curtains: Partial<Record<RoomName, THREE.Material>> = {
     kitchen: tint("cloth", "cloth"),
@@ -387,27 +418,32 @@ export function createRooms(paints: Paints<Colors>, house: House, things: Thing[
     bedroom: tint("soft", "cloth"),
     "music room": tint("deep", "cloth"),
     bathroom: linen,
+    "dining room": tint("bold", "cloth"),
+    office: tint("deep", "cloth"),
+    "tea room": tint("knit", "cloth"),
   };
   const glazed = (color: string) => kit.plain(color, { of: "tile", mirror: 1 });
   const floors: Partial<Record<RoomName, THREE.Material[]>> = {
     kitchen: [glazed("#fbf6ee"), tint("paint", { of: "tile", mirror: 1 })],
     bathroom: [glazed("#fbf6ee"), tint("soft", { of: "tile", mirror: 1 })],
     "garden room": [glazed("#d9c3a0"), glazed("#c5a984")],
+    "tea room": [glazed("#e6d8bd"), glazed("#a9b58c")],
   };
 
-  const grounds: { name: RoomName; around: Shared<THREE.Color[]> }[] = [];
-  const homes = new Map<RoomName, THREE.Group>();
-  const small = new Map<RoomName, THREE.Object3D>();
-  const moon = { value: new THREE.Vector3(MOON.x, MOON.z, MOON.y) };
+  const homes = new Map<RoomName, Home>();
+  /** Clues that you can see, and whoever lies on the floor. Every case has its own. */
+  const extras = new Map<THREE.Group, RoomName>();
+  let now: { house: House; outside: Outside } | undefined;
   const echo = createEcho({ baked: true, light });
 
+  /** Builds a room at the origin. */
   async function build(room: Room, rest: () => Promise<void>) {
-    const { name, x, y, w, h, turned: around } = room;
-    const home = group(root, around ? [x + w, 0, y + h] : [x, 0, y]);
-    homes.set(name, home);
-    if (around) home.rotation.y = Math.PI;
+    const { name, w, h } = room;
+    const home = new THREE.Group();
     home.userData = { w };
-    const papered = name === "hall" || name === "library" || name === "bedroom" || name === "music room";
+    shuffle(name.length * 31 + name.charCodeAt(0));
+    panes = [];
+    const papered = ["hall", "library", "bedroom", "music room", "dining room", "office"].includes(name);
     const upper = paints.matt((p) => p.walls[name], papered ? "wallpaper" : "plaster");
     const tiled = name === "bathroom" || name === "kitchen";
     const lower = tiled ? tint("cream", "tile") : wood;
@@ -441,71 +477,137 @@ export function createRooms(paints: Paints<Colors>, house: House, things: Thing[
     furnish[name](home);
     await rest();
 
-    // Some clues can be seen before you pick them up.
-    for (const { model, at } of things) {
-      const how = lying[model];
-      if (!how || ("room" in at ? at.room !== name : !inHall)) continue;
-      const thing = createThing(paints, model);
-      if ("room" in at) {
-        const spot = furniture[name].spots[at.spot];
-        thing.position.set(spot.x, spot.z + how.lift, spot.y);
-      } else {
-        const spot = spotOf(house, at);
-        const front = spot.y > y + h / 2;
-        thing.position.set(spot.x - x, spot.z + how.lift, spot.y - y + (front ? 1.6 : -1.6));
-        if (front) thing.rotation.y = Math.PI;
-      }
-      const holder = group(thing);
-      for (const part of [...thing.children]) if (part !== holder) holder.add(part);
-      holder.rotation.set(...how.turn);
-      holder.scale.setScalar(how.size ?? 1);
-      home.add(thing);
-    }
-
-    const ground = { name, around: { value: [0, 1, 2].map(() => new THREE.Color()) } };
-    grounds.push(ground);
-    home.updateMatrixWorld(true);
-    const hung = lampsOf(room).map((lamp) => home.localToWorld(new THREE.Vector3(lamp.x, LAMP_HIGH - 6, lamp.y)));
-    const look = paints.inside({ light, moon: around ? { value: new THREE.Vector3(-MOON.x, MOON.z, -MOON.y) } : moon, lamps: { value: [0, 1, 2].map((i) => hung[i] ?? hung[0]) } }, ground.around);
+    const around = { value: [0, 1, 2].map(() => new THREE.Color()) };
+    const moon = { value: new THREE.Vector3() };
+    const lamps3 = { value: [0, 1, 2].map(() => new THREE.Vector3()) };
+    const look = paints.inside({ light, moon, lamps: lamps3 }, around);
     const fine = await paints.joinRoom(home, { shine: shineOf(room), look, echo }, rest);
-    if (fine) small.set(name, fine);
     fuse(home, { moving: fine && [fine] });
     // Only the lamps, the rain and the mirrors are still on their own. Nothing here moves.
-    home.updateMatrixWorld(true);
-    home.traverse((part) => {
-      part.matrixAutoUpdate = false;
-      if (part instanceof THREE.Sprite || (part instanceof THREE.Mesh && part.material instanceof THREE.MeshBasicMaterial)) part.layers.enable(IN_MIRROR);
+    settle(home);
+    homes.set(name, { root: home, room, look, moon, lamps: lamps3, around, fine, glasses: panes });
+  }
+
+  /** From here on, nothing moves in there. */
+  function settle(part: THREE.Object3D) {
+    part.updateMatrixWorld(true);
+    part.traverse((child) => {
+      child.matrixAutoUpdate = false;
+      if (child instanceof THREE.Sprite || (child instanceof THREE.Mesh && child.material instanceof THREE.MeshBasicMaterial)) child.layers.enable(IN_MIRROR);
     });
-    for (const { own, mesh, corners, facing } of glasses) {
-      if (own !== name) continue;
-      for (const corner of corners) mesh.localToWorld(corner);
-      facing.transformDirection(mesh.matrixWorld);
+  }
+
+  /** Puts a room where this house has it. */
+  function place(home: Home, room: Room) {
+    const { root: part, moon, lamps: hung, glasses } = home;
+    const { x, y, w, h, turned: around } = room;
+    home.room = room;
+    part.position.set(around ? x + w : x, 0, around ? y + h : y);
+    part.rotation.y = around ? Math.PI : 0;
+    root.add(part);
+    part.updateMatrix();
+    part.updateMatrixWorld(true);
+    const way = around ? -1 : 1;
+    moon.value.set(MOON.x * way, MOON.z, MOON.y * way);
+    const lights = lampsOf(room);
+    hung.value.forEach((spot, i) => {
+      const lamp = lights[i] ?? lights[0];
+      part.localToWorld(spot.set(lamp.x, LAMP_HIGH - 6, lamp.y));
+    });
+    for (const { mesh, corners, facing } of glasses) {
+      const { w: wide, h: high } = mesh.userData as { w: number; h: number };
+      corners.forEach((corner, i) => mesh.localToWorld(corner.set(((i === 1 || i === 2 ? 1 : -1) * wide) / 2, ((i > 1 ? 1 : -1) * high) / 2, 0)));
+      facing.set(0, 0, 1).transformDirection(mesh.matrixWorld);
+    }
+  }
+
+  /** Puts the clues that you can see, and the victim, into their rooms. */
+  function lay({ things }: Case, house: House) {
+    for (const part of extras.keys()) {
+      paints.forget(part);
+      part.removeFromParent();
+    }
+    extras.clear();
+    const [{ at: victim }] = things;
+    for (const [name, { room, root: home, look }] of homes) {
+      if (!house.rooms.includes(room)) continue;
+      const extra = new THREE.Group();
+      if ("room" in victim && victim.room === name) {
+        const { x, y } = furniture[name].spots[victim.spot];
+        const lying = createLying(kit);
+        lying.position.set(x, 0, y);
+        extra.add(lying);
+      }
+      for (const clue of things) {
+        const { at } = clue;
+        const how = lying[clue.model];
+        if (!how || ("room" in at ? at.room !== name : name !== "hall")) continue;
+        const thing = createThing(paints, clue);
+        if ("room" in at) {
+          const spot = furniture[name].spots[at.spot];
+          // Nothing is put down where somebody lies.
+          if (at.spot === "floor") continue;
+          thing.position.set(spot.x, spot.z + how.lift, spot.y);
+        } else {
+          const spot = spotOf(house, at);
+          const front = spot.y > room.y + room.h / 2;
+          thing.position.set(spot.x - room.x, spot.z + how.lift, spot.y - room.y + (front ? 1.6 : -1.6));
+          if (front) thing.rotation.y = Math.PI;
+        }
+        const holder = group(thing);
+        for (const part of [...thing.children]) if (part !== holder) holder.add(part);
+        holder.rotation.set(...how.turn);
+        holder.scale.setScalar(how.size ?? 1);
+        extra.add(thing);
+      }
+      if (extra.children.length === 0) continue;
+      // Lit like the room, in the measures of the room. That is why this is done before it gets its place.
+      extra.updateMatrixWorld(true);
+      paints.joinIn(extra, { shine: shineOf(room), look, echo });
+      home.add(extra);
+      settle(extra);
+      extras.set(extra, name);
     }
   }
 
   return {
     root,
-    glasses,
-    /** One room at a time, so that the page stays quick. */
-    async build(rest: () => Promise<void>) {
-      for (const room of house.rooms) await build(room, rest);
+    glasses: () => now?.house.rooms.flatMap(({ name }) => homes.get(name)?.glasses ?? []) ?? [],
+    /** Builds the rooms of this house that were never needed before. The page gets a turn in between. */
+    async build({ rooms }: House, rest: () => Promise<void>, ready: (part: THREE.Object3D) => void) {
+      for (const room of rooms) {
+        if (homes.has(room.name)) continue;
+        await build(room, rest);
+        ready(homes.get(room.name)!.root);
+      }
+    },
+    /** Puts the house of this case together. */
+    arrange(story: Case, house: House) {
+      for (const { root: part } of homes.values()) part.removeFromParent();
+      for (const room of house.rooms) place(homes.get(room.name)!, room);
+      lay(story, house);
+      now = { house, outside: story.outside };
+      drawWeather(story.outside === "snow");
     },
     /** Only draws the rooms that can be seen, and small things only from nearby. */
     show(names: Set<RoomName>, eye: THREE.Vector3) {
-      for (const { name, x, y, w, h } of house.rooms) {
-        const [home, fine] = [homes.get(name), small.get(name)];
-        if (home) home.visible = names.has(name);
+      for (const { name, x, y, w, h } of now?.house.rooms ?? []) {
+        const { root: home, fine } = homes.get(name)!;
+        home.visible = names.has(name);
         if (fine) fine.visible = Math.hypot(Math.max(x - eye.x, 0, eye.x - x - w), Math.max(y - eye.z, 0, eye.z - y - h)) < NEAR;
       }
     },
     /** The rain runs down the windows. */
     update(time: number) {
-      rainMap.offset.y = (time * 0.7) % 1;
+      const snow = now?.outside === "snow";
+      rainMap.offset.y = (time * (snow ? 0.12 : 0.7)) % 1;
+      rainMap.offset.x = snow ? Math.sin(time * 0.5) * 0.05 : 0;
     },
     use({ walls, planks, ceiling: top, sky, ridges, lampOff }: Colors) {
+      const outside = now?.outside ?? "hills";
       const [everywhere, lamp] = light.value;
       const bright = everywhere.clone().add(lamp.clone().multiplyScalar(0.42));
-      for (const { name, around } of grounds) {
+      for (const [name, { around }] of homes) {
         const [below, beside, above] = around.value;
         below.set(planks[1]).multiply(bright).multiplyScalar(0.5);
         beside.set(walls[name]).multiply(bright).multiplyScalar(0.8);
@@ -532,7 +634,61 @@ export function createRooms(paints: Paints<Colors>, house: House, things: Thing[
         ctx.fillStyle = ridges[i];
         ctx.fill(new Path2D(ridgePath(256, 256, { seed: 11 + i * 18, base: 226 + i * 16, height: high, rough: 0.4 })));
       }
+      drawOutside(ctx, outside, { far: ridges[0], near: ridges[1], sky: sky[2] });
       viewMap.needsUpdate = true;
     },
   };
+}
+
+/** What is in front of the mountains: a lake, rows of tea, snow or a town. */
+function drawOutside(ctx: CanvasRenderingContext2D, outside: Outside, { far, near, sky }: { far: string; near: string; sky: string }) {
+  if (outside === "lake") {
+    const water = ctx.createLinearGradient(0, 196, 0, 256);
+    water.addColorStop(0, sky);
+    water.addColorStop(1, far);
+    ctx.fillStyle = water;
+    ctx.fillRect(0, 196, 256, 60);
+    // The moon on the water.
+    ctx.fillStyle = "#fff0cf";
+    for (let i = 0; i < 12; i++) {
+      ctx.globalAlpha = 0.5 - i * 0.03;
+      const wide = 10 + ((i * 7) % 5) * 5;
+      ctx.fillRect(176 - wide / 2 + Math.sin(i * 2.1) * 4, 199 + i * 4.6, wide, 1.6);
+    }
+  } else if (outside === "garden") {
+    for (let row = 0; row < 5; row++) {
+      ctx.fillStyle = row % 2 ? "#3f5f45" : "#4d7150";
+      for (let i = -1; i < 12 - row; i++) {
+        const r = 9 + row * 3.4;
+        ctx.beginPath();
+        ctx.ellipse(i * r * 2 + (row % 2) * r, 204 + row * 13, r * 1.08, r * 0.8, 0, Math.PI, 0);
+        ctx.fill();
+      }
+    }
+  } else if (outside === "snow") {
+    ctx.fillStyle = "#dfe7f5";
+    ctx.fill(new Path2D(ridgePath(256, 256, { seed: 5, base: 236, height: 34, rough: 0.15 })));
+    ctx.fillStyle = near;
+    for (const [x, tall] of [[28, 62], [52, 44], [214, 54], [238, 72]]) {
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(x, 238 - tall + i * tall * 0.2);
+        ctx.lineTo(x - tall * (0.14 + i * 0.07), 238 - tall * (0.62 - i * 0.26));
+        ctx.lineTo(x + tall * (0.14 + i * 0.07), 238 - tall * (0.62 - i * 0.26));
+        ctx.fill();
+      }
+    }
+  } else if (outside === "town") {
+    for (let i = 0; i < 9; i++) {
+      const [x, tall] = [i * 30 - 6, 58 + ((i * 37) % 5) * 15];
+      ctx.fillStyle = i % 2 ? far : near;
+      ctx.fillRect(x, 256 - tall, 31, tall);
+      ctx.fillStyle = LAMP;
+      for (let n = 0; n < 14; n++) {
+        if ((n * 5 + i * 3) % 4 > 1) continue;
+        ctx.fillRect(x + 5 + (n % 3) * 8, 262 - tall + Math.floor(n / 3) * 13, 4, 6);
+      }
+    }
+  }
+  ctx.globalAlpha = 1;
 }

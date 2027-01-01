@@ -22,7 +22,12 @@ const FIELD: [number, number][] = [[0, 0], [0.7, 0.9], [1.5, 0.9], [2.1, 0.1], [
 const PLATE: [number, number][] = [[0, 0], [0, 1], [0.5, 1.4], [2.2, 1.4], [2.7, 0.7]];
 
 export function createKit(paints: Paints<Colors>) {
-  const random = seededRandom(7);
+  let next = seededRandom(7);
+  const random = () => next();
+  /** A room looks the same every time, whatever was built before it. */
+  const shuffle = (seed: number) => {
+    next = seededRandom(seed);
+  };
   const known = new Map<string, THREE.Material>();
 
   /** A colour of the theme, on something. */
@@ -204,7 +209,7 @@ export function createKit(paints: Paints<Colors>) {
     for (const dy of [1.8, h - 1.8]) ball(home, wood, [at + lean, 57, y + dy], 1.6);
   }
 
-  return { ...looks, plain: paints.plain, tint, random, block, pillow, post, ball, spin, leg, panel, drawer, knob, feet, bookcase, plant, chair };
+  return { ...looks, plain: paints.plain, tint, random, shuffle, block, pillow, post, ball, spin, leg, panel, drawer, knob, feet, bookcase, plant, chair };
 }
 
 export type Kit = ReturnType<typeof createKit>;

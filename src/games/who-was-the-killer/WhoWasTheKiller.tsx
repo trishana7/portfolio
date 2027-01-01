@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CanvasGame, type Input, type Rules } from "../CanvasGame";
 import { steer } from "../steer";
 import { type Case, cases } from "./cases";
+import { CaseList } from "./CaseList";
 import { type Colors, getColors } from "./colors";
 import { drawGame, houseReady, loadHouse } from "./draw";
 import {
@@ -19,6 +20,7 @@ import {
   getThing,
   hint,
   MOST_STARS,
+  nextOf,
   type Open,
   openBook,
   openTarget,
@@ -35,7 +37,7 @@ import {
 import { Notebook } from "./Notebook";
 import { Panel } from "./Panel";
 import { Portrait } from "./Portrait";
-import { loadProgress, saveProgress, useHalfway } from "./progress";
+import { isHalfway, loadProgress, saveProgress, useProgress } from "./progress";
 import { Talk } from "./Talk";
 
 function readControls(game: Game, input: Input, dt: number): Controls {
@@ -59,6 +61,7 @@ const rules: Rules<Game, GameEvent, Colors> = {
   score,
   notes: {
     find: [523, 659],
+    locked: [220, 208],
     talk: [392],
     clash: [440, 622, 587],
     wrong: [262, 233],
@@ -80,7 +83,7 @@ type View = {
   shown: string[];
   wrong: number;
   verdict?: Verdict;
-  stars: number;
+  stars: number[];
   over: boolean;
   touch: boolean;
 };
@@ -97,7 +100,7 @@ function viewOf(game: Game): View {
     shown: [...shown],
     wrong,
     verdict,
-    stars: stars[chapter] ?? 0,
+    stars,
     over,
     touch,
   };
@@ -110,7 +113,9 @@ const pill =
 export function WhoWasTheKiller() {
   const game = useRef<Game | null>(null);
   const [view, setView] = useState<View | null>(null);
-  const halfway = useHalfway();
+  const progress = useProgress();
+  /** Another case is another game, which starts with its own pop-up. */
+  const [round, setRound] = useState(0);
 
   const onChange = useCallback((next: Game) => {
     game.current = next;
@@ -131,9 +136,19 @@ export function WhoWasTheKiller() {
     if (game.current) close(game.current);
   }, []);
 
-  const story = view?.case ?? cases[0];
+  function pick(chapter: number) {
+    saveProgress({ ...loadProgress(), chapter });
+    game.current = null;
+    setView(null);
+    setRound(round + 1);
+  }
+
+  const chapter = view?.chapter ?? (progress.chapter < cases.length ? progress.chapter : 0);
+  const story = cases[chapter];
   const { near, open } = view ?? {};
-  const next = cases[(view?.chapter ?? 0) + 1];
+  const stars = view?.stars ?? [];
+  const next = cases[nextOf(chapter, stars)];
+  const closed = cases.every((_, i) => stars[i]);
 
   let content;
   if (view && open?.kind === "thing") {
@@ -148,6 +163,17 @@ export function WhoWasTheKiller() {
             Go on
           </button>
         </div>
+      </Panel>
+    );
+  } else if (view && open?.kind === "locked") {
+    const { lock } = getThing(story, open.id);
+    content = lock && (
+      <Panel key={`${open.id} locked`} label={lock.title} closeKey="e" onClose={closePanel}>
+        <h2 className="text-2xl sm:text-3xl">{lock.title}</h2>
+        <p className="mt-1 text-lg leading-snug">{lock.text}</p>
+        <button type="button" onClick={closePanel} className="button button-primary mt-4 min-h-11 min-w-32 self-end">
+          Go on
+        </button>
       </Panel>
     );
   } else if (view && open?.kind === "talk") {
@@ -204,49 +230,53 @@ export function WhoWasTheKiller() {
   if (near) use = near.kind === "thing" ? getThing(story, near.id).look : `Talk to ${getGuest(story, near.id).name}`;
 
   return (
-    <CanvasGame
-      slug="who-was-the-killer"
-      label={`Who Was the Killer: you walk through ${story.house} in 3D, search its rooms and talk to the guests`}
-      rules={rules}
-      onChange={onChange}
-      ready={{ title: "One of them did it", button: halfway ? `Back to ${story.house}` : "Go inside" }}
-      resume="Back to the house"
-      over={{
-        title: "Case closed",
-        body: `${story.house} gave you ${view?.stars ?? 0} of ${MOST_STARS}.`,
-        button: next ? `Go to ${next.house}` : "Play it again",
-      }}
-      unit={(stars) => (stars === 1 ? "star" : "stars")}
-      bestLabel="Most stars"
-      heading={
-        view && !open && !view.over ? (
-          <div className="max-w-[62%] rounded-xl bg-night-1/65 px-4 py-2.5 text-white">
-            <p className="display text-xl leading-tight sm:text-2xl">Who killed {story.victim}, with what, and why?</p>
-            <p className="mt-1 font-semibold sm:text-lg" role="status">
-              {hint(view)}
-            </p>
-          </div>
-        ) : (
-          <span />
-        )
-      }
-      status={
-        view && !open && !view.over && (
-          <button type="button" onClick={() => act(openBook)} className={pill}>
-            <kbd className={`${key} font-sans`}>N</kbd>
-            Notebook
-          </button>
-        )
-      }
-      prompt={
-        use && (
-          <button type="button" onClick={() => act((now) => openTarget(now))} className={`${pill} min-h-14 px-6 text-lg`}>
-            <kbd className={`${key} font-sans`}>E</kbd>
-            {use}
-          </button>
-        )
-      }
-      panel={content && { content, close: closePanel }}
-    />
+    <>
+      <CanvasGame
+        key={round}
+        slug="who-was-the-killer"
+        label={`Who Was the Killer: you walk through ${story.house} in 3D, search its rooms and talk to the guests`}
+        rules={rules}
+        onChange={onChange}
+        ready={{ title: `Case ${chapter + 1}: ${story.house}`, button: isHalfway(progress, chapter) ? "Go back inside" : "Go inside" }}
+        resume="Back to the house"
+        over={{
+          title: closed ? "All five cases closed" : "Case closed",
+          body: `This case gave you ${stars[chapter] ?? 0} of ${MOST_STARS}.`,
+          button: `Go to ${next.house}`,
+        }}
+        unit={(stars) => (stars === 1 ? "star" : "stars")}
+        bestLabel="Most stars"
+        heading={
+          view && !open && !view.over ? (
+            <div className="max-w-[62%] rounded-xl bg-night-1/65 px-4 py-2.5 text-white">
+              <p className="display text-xl leading-tight sm:text-2xl">Who killed {story.victim}, with what, and why?</p>
+              <p className="mt-1 font-semibold sm:text-lg" role="status">
+                {hint(view)}
+              </p>
+            </div>
+          ) : (
+            <span />
+          )
+        }
+        status={
+          view && !open && !view.over && (
+            <button type="button" onClick={() => act(openBook)} className={pill}>
+              <kbd className={`${key} font-sans`}>N</kbd>
+              Notebook
+            </button>
+          )
+        }
+        prompt={
+          use && (
+            <button type="button" onClick={() => act((now) => openTarget(now))} className={`${pill} min-h-14 px-6 text-lg`}>
+              <kbd className={`${key} font-sans`}>E</kbd>
+              {use}
+            </button>
+          )
+        }
+        panel={content ? { content, close: closePanel } : undefined}
+      />
+      <CaseList chapter={chapter} progress={progress} onPick={pick} />
+    </>
   );
 }

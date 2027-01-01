@@ -185,6 +185,8 @@ export function CanvasGame<G extends World, E extends string, S>({
       draw();
     }
 
+    // The observer answers in the next frame. Somebody who presses the button sooner needs a game too.
+    if (!game.current) resize();
     const observer = new ResizeObserver(resize);
     observer.observe(element);
     let gone = false;

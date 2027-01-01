@@ -1,19 +1,56 @@
 // 3D takes a while to prepare. In small steps, the page can still scroll and react.
-import type * as THREE from "three";
+import * as THREE from "three";
 
 /** How long one step may take, in milliseconds. */
 const STEP = 10;
 let started = 0;
 
-/** Lets the browser draw and react before the next piece of work. */
+const turns: (() => void)[] = [];
+let door: MessageChannel | undefined;
+
+/**
+ * Lets the browser draw and react before the next piece of work. A timer would wait at least
+ * four milliseconds every time, which adds up to most of a second. A message comes at once.
+ */
 export async function pause() {
-  await new Promise<void>((resolve) => setTimeout(resolve));
+  if (!door) {
+    door = new MessageChannel();
+    door.port1.onmessage = () => turns.shift()?.();
+  }
+  await new Promise<void>((resolve) => {
+    turns.push(resolve);
+    door?.port2.postMessage(0);
+  });
   started = performance.now();
 }
 
 /** Pauses, but only when the work has gone on for a while. */
 export async function rest() {
   if (performance.now() - started > STEP) await pause();
+}
+
+/**
+ * Starts with the shaders of a part, which the graphics card prepares on the side. What a mirror
+ * shows needs its own, because it keeps more shades than a screen.
+ */
+export function startShaders(renderer: THREE.WebGLRenderer, part: THREE.Object3D, camera: THREE.Camera, scene: THREE.Scene, mirror: { target: THREE.WebGLRenderTarget; shows: THREE.Layers }) {
+  renderer.compile(part, camera, scene);
+  const shown = new Map<string, THREE.Object3D>();
+  part.traverse((shape) => {
+    if (!(shape instanceof THREE.Mesh || shape instanceof THREE.Sprite) || !shape.layers.test(mirror.shows)) return;
+    shown.set(`${shape.material.uuid} ${shape instanceof THREE.InstancedMesh}`, shape);
+  });
+  renderer.setRenderTarget(mirror.target);
+  for (const shape of shown.values()) renderer.compile(shape, camera, scene);
+  renderer.setRenderTarget(null);
+}
+
+/** Waits until every shader can be used. Drawing with one sooner would stop the page. */
+export async function allReady(renderer: THREE.WebGLRenderer) {
+  for (let i = 0; i < 1500 && renderer.info.programs?.some((program) => !(program as unknown as { isReady(): boolean }).isReady()); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 4));
+  }
+  started = performance.now();
 }
 
 /** Waits until the graphics card has done its work. Giving a canvas its size sooner would stop the page. */

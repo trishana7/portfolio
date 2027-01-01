@@ -2,7 +2,7 @@
 import { readPalette } from "@/lib/theme";
 
 import { mix } from "../canvas";
-import type { Look } from "./cases";
+import type { Case, Look } from "./cases";
 import type { RoomName } from "./house";
 
 export const HAIR: Record<Look["hair"], string> = { black: "#2b2029", brown: "#94582f", grey: "#b9b3bf" };
@@ -26,6 +26,10 @@ export function getColors() {
     bedroom: mix(color("--soft"), cream, 0.25),
     bathroom: mix("#7fb3b8", cream, 0.3),
     "garden room": mix("#7f9f78", cream, 0.2),
+    "boat room": mix("#6d95a8", cream, 0.25),
+    "dining room": mix(color("--bold"), color("--wall-low"), 0.4),
+    office: mix(color("--cloth"), color("--deep"), 0.35),
+    "tea room": mix("#a8a561", cream, 0.3),
   };
   return {
     lampOff,
@@ -50,3 +54,17 @@ export function getColors() {
 }
 
 export type Colors = ReturnType<typeof getColors>;
+
+const tinted = new WeakMap<Colors, Map<string, Colors>>();
+
+/** The colours of one house: a little of its own colour is in all of its walls. */
+export function colorsOf(colors: Colors, { tint }: Case): Colors {
+  const known = tinted.get(colors) ?? new Map<string, Colors>();
+  tinted.set(colors, known);
+  const old = known.get(tint);
+  if (old) return old;
+  const walls = Object.fromEntries(Object.entries(colors.walls).map(([name, wall]) => [name, mix(wall, tint, 0.24)])) as Colors["walls"];
+  const house = { ...colors, walls };
+  known.set(tint, house);
+  return house;
+}

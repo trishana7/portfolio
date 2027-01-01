@@ -2,6 +2,7 @@
 // each side. No drawing in here. x goes right, y goes down, and z is up.
 import type { Spot } from "../eye";
 import { crossRect, leaveRect, leaveRound, type Point, type Round, type Wall } from "../walls";
+import type { Case } from "./cases";
 
 /** The size of a room, of the hall, and of the walls between them. */
 export const WIDE = 300;
@@ -14,7 +15,9 @@ export const HOUSE = { w: WIDE * 3 + THICK * 2, h: DEEP * 2 + THICK * 2 + HALL }
 /** How wide you are, from the middle. */
 export const BODY = 14;
 
-export type RoomName = "kitchen" | "library" | "bedroom" | "music room" | "bathroom" | "garden room" | "hall";
+export type RoomName =
+  | "kitchen" | "library" | "bedroom" | "music room" | "bathroom" | "garden room" | "hall"
+  | "boat room" | "dining room" | "office" | "tea room";
 
 /** Something that stands in a room. It goes from low to tall. */
 export type Solid = Wall & { tall: number; low?: number };
@@ -50,7 +53,6 @@ export const furniture: Record<RoomName, Furniture> = {
       { x: 0, y: 62, w: 26, h: 124, tall: 116 },
       { x: 186, y: 34, w: 100, h: 48, tall: 42, low: 6 },
       { x: 238, y: 190, w: 52, h: 52, tall: 34 },
-      { x: 104, y: 134, w: 92, h: 34, tall: 13 },
     ],
     spots: {
       floor: { x: 150, y: 151, z: 20 },
@@ -116,6 +118,67 @@ export const furniture: Record<RoomName, Furniture> = {
     },
     window: { x: 150, w: 170, low: 36, tall: 116 },
   },
+  "boat room": {
+    solids: [
+      { x: 92, y: 40, w: 176, h: 52, tall: 46, low: 20 },
+      { x: 0, y: 66, w: 16, h: 84, tall: 112 },
+      { x: 264, y: 132, w: 36, h: 90, tall: 42 },
+      { x: 14, y: 10, w: 40, h: 40, tall: 40 },
+    ],
+    spots: {
+      floor: { x: 150, y: 156, z: 20 },
+      boat: { x: 180, y: 94, z: 44 },
+      rack: { x: 20, y: 108, z: 16 },
+      bench: { x: 262, y: 176, z: 48 },
+    },
+    window: { x: 190, w: 96, low: 56, tall: 114 },
+  },
+  "dining room": {
+    solids: [
+      { x: 72, y: 96, w: 156, h: 60, tall: 42, low: 37 },
+      { x: 0, y: 68, w: 32, h: 124, tall: 44 },
+      { x: 272, y: 82, w: 28, h: 96, tall: 62 },
+      ...[88, 138, 188].flatMap((x) => [{ x, y: 74, w: 24, h: 24, tall: 25 }, { x, y: 154, w: 24, h: 24, tall: 25 }]),
+    ],
+    spots: {
+      table: { x: 150, y: 126, z: 50 },
+      sideboard: { x: 34, y: 130, z: 50 },
+      fireplace: { x: 292, y: 130, z: 88 },
+    },
+    window: { x: 150, w: 120, low: 46, tall: 114 },
+  },
+  office: {
+    solids: [
+      { x: 92, y: 66, w: 116, h: 50, tall: 42, low: 6 },
+      { x: 138, y: 34, w: 24, h: 24, tall: 25 },
+      { x: 248, y: 0, w: 46, h: 42, tall: 50 },
+      { x: 10, y: 0, w: 52, h: 32, tall: 78 },
+      { x: 0, y: 84, w: 26, h: 124, tall: 116 },
+    ],
+    spots: {
+      floor: { x: 150, y: 170, z: 20 },
+      desk: { x: 150, y: 92, z: 48 },
+      safe: { x: 271, y: 44, z: 28 },
+      cabinet: { x: 36, y: 36, z: 50 },
+    },
+    window: { x: 150, w: 86, low: 50, tall: 114 },
+  },
+  "tea room": {
+    solids: [
+      { x: 14, y: 0, w: 184, h: 18, tall: 116 },
+      { x: 30, y: 56, w: 172, h: 28, tall: 46 },
+      { x: 40, y: 152, w: 44, h: 44, tall: 40, low: 36 },
+      { x: 226, y: 140, w: 44, h: 44, tall: 40, low: 36 },
+      { x: 88, y: 164, w: 18, h: 18, tall: 24 },
+      { x: 204, y: 152, w: 18, h: 18, tall: 24 },
+    ],
+    spots: {
+      till: { x: 172, y: 76, z: 58 },
+      tins: { x: 106, y: 76, z: 54 },
+      table: { x: 62, y: 174, z: 46 },
+    },
+    window: { x: 248, w: 66, low: 50, tall: 114 },
+  },
   hall: {
     solids: [
       { x: 290, y: 0, w: 32, h: 18, tall: 104 },
@@ -123,6 +186,7 @@ export const furniture: Record<RoomName, Furniture> = {
       { x: 600, y: 134, w: 54, h: 16, tall: 26 },
     ],
     spots: {
+      bench: { x: 627, y: 136, z: 34 },
       clock: { x: 306, y: 20, z: 60 },
       console: { x: 305, y: 134, z: 46 },
     },
@@ -165,8 +229,12 @@ function buildWalls(): Wall[] {
   return walls;
 }
 
+/** Somebody who lies on the floor, around their middle. You walk around them. */
+const LYING: Solid = { x: -46, y: -17, w: 92, h: 34, tall: 13 };
+
 /** Six rooms, three above the hall and three below it, from left to right. */
-export function buildHouse(order: RoomName[]): House {
+export function buildHouse({ rooms: order, things }: Pick<Case, "rooms" | "things">): House {
+  const [{ at: victim }] = things;
   const rooms: Room[] = order.map((name, i) => ({
     name,
     x: (i % 3) * (WIDE + THICK),
@@ -176,13 +244,15 @@ export function buildHouse(order: RoomName[]): House {
     turned: i >= 3,
   }));
   rooms.push({ name: "hall", x: 0, y: DEEP + THICK, w: HOUSE.w, h: HALL, turned: false });
-  const solids = rooms.flatMap((room) =>
-    furniture[room.name].solids.map(({ x, y, w, h }) => ({
-      ...toHouse(room, room.turned ? { x: x + w, y: y + h } : { x, y }),
-      w,
-      h,
-    })),
-  );
+  const solids = rooms.flatMap((room) => {
+    const { solids, spots } = furniture[room.name];
+    const all = [...solids];
+    if ("room" in victim && victim.room === room.name) {
+      const { x, y } = spots[victim.spot];
+      all.push({ ...LYING, x: x + LYING.x, y: y + LYING.y });
+    }
+    return all.map(({ x, y, w, h }) => ({ ...toHouse(room, room.turned ? { x: x + w, y: y + h } : { x, y }), w, h }));
+  });
   return { rooms, walls: buildWalls(), solids };
 }
 

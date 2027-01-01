@@ -27,9 +27,11 @@ type Parts = {
   /** From above, from below and from the sun. */
   light: Shared<THREE.Color[]>;
   sun: THREE.Vector3;
+  /** Called for each part that is built, so that its shaders can be prepared while the next one is made. */
+  ready: (part: THREE.Object3D) => void;
 };
 
-export async function createIsland(paints: Paints<Scenery>, { surfaces, mirror, light, sun }: Parts) {
+export async function createIsland(paints: Paints<Scenery>, { surfaces, mirror, light, sun, ready }: Parts) {
   const root = new THREE.Group();
   const buildings = await createBuildings(paints);
   const still = buildings.root;
@@ -76,13 +78,17 @@ export async function createIsland(paints: Paints<Scenery>, { surfaces, mirror, 
     if (part instanceof THREE.Mesh && part.material instanceof THREE.MeshBasicMaterial) part.layers.enable(IN_MIRROR);
   });
 
-  await rest();
-  const plants = await createPlants(paints, light, sun);
+  ready(still);
   await rest();
   const land = createLand(surfaces);
-  await rest();
   const water = createWater({ surfaces, mirror, light, sun });
-  root.add(plants.root, land.root, water.mesh);
+  root.add(land.root, water.mesh);
+  ready(root);
+  await rest();
+  const plants = await createPlants(paints, light, sun);
+  ready(plants.root);
+  await rest();
+  root.add(plants.root);
 
   // Mountains all around, on the inside of a very wide tube.
   const view = document.createElement("canvas");
@@ -150,6 +156,7 @@ export async function createIsland(paints: Paints<Scenery>, { surfaces, mirror, 
     root,
     sky,
     use,
+    thin: plants.thin,
     hideIn: plants.hideIn,
     /** Only draws what can be seen, and only gives the water what it can show. */
     update(time: number, sight: Sight, near: boolean) {

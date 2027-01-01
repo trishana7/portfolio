@@ -3,7 +3,7 @@ import * as THREE from "three";
 
 import { createEcho, createMirror, IN_MIRROR } from "@/three/mirror";
 import { watchPace } from "@/three/pace";
-import { caughtUp, pause, sendInParts } from "@/three/rest";
+import { allReady, caughtUp, pause, rest, sendInParts, startShaders } from "@/three/rest";
 import { softDisc } from "@/three/shapes";
 import { createSurfaces, type Surface } from "@/three/surfaces";
 
@@ -62,10 +62,6 @@ export async function createScene() {
   /** What metal shows of the island: the ground, the haze and the sky. */
   const around = { value: [0, 1, 2].map(() => new THREE.Color()) };
   const paints = createPaints<Scenery>({ place: { surfaces, around }, echo: createEcho({ light, sun: toSun, fog: true }) });
-  const island = await createIsland(paints, { surfaces, mirror, light, sun: toSun });
-  scene.add(island.root);
-  await pause();
-
   const above = new THREE.HemisphereLight("#fff3e6", "#8d8a78", 2);
   const sun = new THREE.DirectionalLight("#ffe2bd", 2);
   // The mirror counts the lights too. With another number, every material would be prepared twice.
@@ -83,11 +79,22 @@ export async function createScene() {
   sun.position.copy(sun.target.position).addScaledVector(toSun, 2200);
   scene.add(above, sun, sun.target);
 
+  const shows = new THREE.Layers();
+  shows.set(IN_MIRROR);
+  shows.enable(SKY_ONLY);
+  /** Starts with the shaders of a part while the next ones are still being built. */
+  const getReady = (part: THREE.Object3D) => startShaders(renderer, part, camera, scene, { target: mirror.target, shows });
+
+  const island = await createIsland(paints, { surfaces, mirror, light, sun: toSun, ready: getReady });
+  scene.add(island.root);
+  await rest();
+
   const people: ReturnType<typeof createPerson>[] = [];
   for (let id = 0; id < 12; id++) {
     people.push(createPerson(paints, id));
     scene.add(people[id].root);
-    await pause();
+    if (id === 0) getReady(people[id].root);
+    await rest();
   }
   const parachute = createParachute(paints);
   scene.add(parachute);
@@ -368,25 +375,30 @@ export async function createScene() {
     async warmUp(next: Scenery) {
       applyColors(next);
       placeCamera({ x: MAP / 2, y: MAP / 2 + 700, z: 400, face: -Math.PI / 2, pitch: -0.3, angle: 1, away: 100 }, 16, 9);
-      await renderer.compileAsync(scene, camera);
-      await pause();
-      // The mirror keeps more shades than a screen, so it needs its own programs.
-      renderer.setRenderTarget(mirror.target);
-      const compiled = renderer.compileAsync(scene, camera);
-      renderer.setRenderTarget(null);
-      await compiled;
-      // Small pictures send every shape and shadow to the graphics card.
+      getReady(scene);
+      await allReady(renderer);
+      // Small pictures send every shape to the graphics card.
       renderer.setSize(64, 36, false);
       mirror.layers.set(IN_MIRROR);
       mirror.aim(camera, waterline, up);
       const [still, ...others] = island.root.children;
-      await sendInParts([...still.children, ...others, ...people.map(({ root }) => root), camera], () => {
-        renderer.shadowMap.needsUpdate = true;
+      const moving = scene.children.filter((part) => part !== island.root && !("isLight" in part));
+      renderer.shadowMap.needsUpdate = false;
+      await sendInParts([...still.children, ...others, ...moving], () => {
         renderer.render(scene, camera);
         mirror.draw(renderer, scene, 32, 18);
       });
-      renderer.shadowMap.needsUpdate = true;
+      // Shadows have a shader of their own, which would stop the page until all of that is done.
       await caughtUp(renderer);
+      // They are drawn here for the whole island, once. What can move has none.
+      for (const part of moving) part.visible = false;
+      renderer.shadowMap.needsUpdate = true;
+      renderer.render(scene, camera);
+      for (const part of moving) part.visible = true;
+      await caughtUp(renderer);
+      // Nobody is in a bush yet, so nobody has to wait for that.
+      renderer.compile(island.thin, camera, scene);
+      void allReady(renderer).then(() => island.root.add(island.thin));
     },
   };
 }

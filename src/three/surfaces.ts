@@ -486,9 +486,11 @@ const size = new THREE.Vector3();
  */
 export function unroll(geometry: THREE.BufferGeometry, made: Made, scale: THREE.Vector3, part: number) {
   // Some shapes were given their own place on the sheet.
-  if (geometry.userData.wrapped) return geometry.attributes.uv.clone();
+  if (geometry.userData.wrapped) return new Float32Array(geometry.attributes.uv.array);
   const { span, upright } = read(made);
   const { position, normal, uv } = geometry.attributes;
+  const places = position.array;
+  const ways = normal.array;
   geometry.computeBoundingBox();
   box.copy(geometry.boundingBox!).getSize(size).multiply(scale);
   const spots = new Float32Array(position.count * 2);
@@ -526,9 +528,9 @@ export function unroll(geometry: THREE.BufferGeometry, made: Made, scale: THREE.
       // The side it is on. Loose triangles are looked at as a whole.
       facing[0] = facing[1] = facing[2] = 0;
       for (let k = i; k < i + step; k++) {
-        facing[0] += normal.getX(k);
-        facing[1] += normal.getY(k);
-        facing[2] += normal.getZ(k);
+        facing[0] += ways[k * 3];
+        facing[1] += ways[k * 3 + 1];
+        facing[2] += ways[k * 3 + 2];
       }
       const x = Math.abs(facing[0]) / (many[0] || 1);
       const y = Math.abs(facing[1]) / (many[1] || 1);
@@ -542,12 +544,12 @@ export function unroll(geometry: THREE.BufferGeometry, made: Made, scale: THREE.
         across = other;
       }
       for (let k = i; k < i + step; k++) {
-        at[0] = position.getX(k);
-        at[1] = position.getY(k);
-        at[2] = position.getZ(k);
+        at[0] = places[k * 3];
+        at[1] = places[k * 3 + 1];
+        at[2] = places[k * 3 + 2];
         put(k, at[along] * many[along], at[across] * many[across]);
       }
     }
   }
-  return new THREE.BufferAttribute(spots, 2);
+  return spots;
 }

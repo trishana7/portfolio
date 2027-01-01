@@ -48,7 +48,8 @@ in `src/components/room` is shown instead. All movement stops for visitors who a
 Each game has a folder in `src/games`, with its rules in a separate file from what is drawn on screen.
 Titles and instructions are in `src/content/games.ts`. Moth Light uses your skills from `skills.ts`.
 Best results are saved in the visitor's browser. All games share `CanvasGame.tsx`, which has the score, pause, sound
-and controls. The guests, clues and story of Who Was the Killer? are in `cases.ts`, in its folder.
+and controls. Who Was the Killer? has five cases. Each one, with its guests, clues and story, is a file in `stories`,
+in the game's folder, and `cases.ts` puts them in order.
 
 ## Change your details
 

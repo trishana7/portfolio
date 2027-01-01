@@ -3,7 +3,7 @@ import * as THREE from "three";
 
 import { createEcho, createMirror, IN_MIRROR, type Mirror } from "@/three/mirror";
 import { watchPace } from "@/three/pace";
-import { caughtUp, pause, rest } from "@/three/rest";
+import { allReady, caughtUp, pause, rest, startShaders } from "@/three/rest";
 import { group, softDisc } from "@/three/shapes";
 import { createSurfaces, type Surface, type Surfaces } from "@/three/surfaces";
 
@@ -11,14 +11,14 @@ import { LAMP } from "../canvas";
 import type { Eye } from "../eye";
 import { createPaints } from "../paints";
 import type { Case, Look, Model } from "./cases";
-import type { Colors } from "./colors";
+import { type Colors, colorsOf } from "./colors";
 import { EYES, eyeOf, type Game, getThing } from "./engine";
 import { createGuest } from "./guests";
 import { buildHouse, canSee, DEEP, DOOR, HALL, HOUSE, type House, inSight, roomAt, type RoomName, THICK } from "./house";
 import { createRooms, type Glass } from "./rooms";
 import { createThing } from "./things";
 
-const FLAT: Model[] = ["letter", "torn", "note", "music", "watch"];
+const FLAT: Model[] = ["letter", "torn", "note", "music", "watch", "cards", "ticket", "photo", "record", "compass", "clock"];
 const MADE_OF: Surface[] = [
   "plain", "plaster", "wallpaper", "wood", "board", "tile", "marble", "cloth", "knit", "rug", "leather", "leaf", "metal", "paper", "skin", "hair",
 ];
@@ -43,8 +43,8 @@ function inGlass(house: House, { own, corners }: Glass, eye: THREE.Vector3) {
   return names;
 }
 
-/** Everything for one chapter: its house, its guests and its clues. */
-async function createWorld(story: Case, surfaces: Surfaces, floor: Mirror) {
+/** The place where everything happens. The guests and the clues of a chapter move in and out. */
+function createWorld(surfaces: Surfaces, floor: Mirror) {
   // What brass and glazing show of the house, outside of the light of a room.
   const around = { value: ["#4a3230", "#8a6c66", "#e8d2ba"].map((color) => new THREE.Color(color)) };
   // For guests in the floor: light from above, from below and from the lamps.
@@ -62,16 +62,8 @@ async function createWorld(story: Case, surfaces: Surfaces, floor: Mirror) {
   // Mirrors count the lights too. With another number, every material would be prepared twice.
   for (const light of [above, front]) light.layers.enable(IN_MIRROR);
 
-  const plan = buildHouse(story.rooms);
-  const house = createRooms(paints, plan, story.things, light);
+  const house = createRooms(paints, light);
   scene.add(house.root);
-  await house.build(rest);
-
-  const guests: ReturnType<typeof createGuest>[] = [];
-  for (const guest of story.guests) {
-    guests.push(createGuest(paints, guest));
-    await pause();
-  }
   const you = createGuest(paints, YOU);
   you.root.traverse((part) => {
     if (part.layers.mask === 1 << IN_MIRROR) part.visible = false;
@@ -79,26 +71,22 @@ async function createWorld(story: Case, surfaces: Surfaces, floor: Mirror) {
   });
   scene.add(you.root);
   const shade = softDisc("#1e0e1a", 0.6);
-  const shades = guests.map(({ root }) => {
-    scene.add(root);
-    const spot = new THREE.Mesh(new THREE.PlaneGeometry(44, 44).rotateX(-Math.PI / 2), shade);
-    scene.add(spot);
-    return spot;
-  });
+  const spot = new THREE.PlaneGeometry(44, 44).rotateX(-Math.PI / 2);
 
   // A light over everything that can still be found.
   const glow = softDisc(LAMP, 1).map;
-  const lights = story.things.map(() => {
-    const light = group(scene);
-    const spark = (color: string, size: number, opacity: number) => {
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color, opacity, transparent: true, depthWrite: false }));
-      sprite.scale.setScalar(size);
+  const spark = (color: string, opacity: number) => new THREE.SpriteMaterial({ map: glow, color, opacity, transparent: true, depthWrite: false });
+  const [wideGlow, coreGlow] = [spark(LAMP, 0.5), spark("#fffaf0", 1)];
+  function createLight(parent: THREE.Object3D) {
+    const light = group(parent);
+    const [wide, core] = [wideGlow, coreGlow].map((material) => {
+      const sprite = new THREE.Sprite(material);
       sprite.layers.enable(IN_MIRROR);
       light.add(sprite);
       return sprite;
-    };
-    return { light, wide: spark(LAMP, 34, 0.5), core: spark("#fffaf0", 9, 1) };
-  });
+    });
+    return { light, wide, core };
+  }
 
   // What you hold is drawn on top, with its own camera, so that it never goes into a wall.
   const hands = new THREE.Scene();
@@ -107,24 +95,41 @@ async function createWorld(story: Case, surfaces: Surfaces, floor: Mirror) {
   holdFront.position.set(-0.5, 0.8, 1);
   hands.add(holdAbove, holdFront);
   const holder = group(hands);
-  const held = new Map(
-    story.things.map(({ id, model }) => {
-      const thing = createThing(paints, model);
+
+  /** What belongs to one chapter. */
+  async function createCast(story: Case) {
+    const root = new THREE.Group();
+    const guests: ReturnType<typeof createGuest>[] = [];
+    for (const guest of story.guests) {
+      guests.push(createGuest(paints, guest));
+      await rest();
+    }
+    const shades = guests.map(({ root: guest }) => {
+      const under = new THREE.Mesh(spot, shade);
+      root.add(guest, under);
+      return under;
+    });
+    const held = new Map<string, THREE.Object3D>();
+    for (const clue of story.things) {
+      const thing = createThing(paints, clue);
       paints.join(thing);
-      // Tall things fit above the panel. Flat things already do.
-      if (!FLAT.includes(model)) {
+      // Tall and wide things fit above the panel. Flat things already do.
+      if (!FLAT.includes(clue.model)) {
         const size = new THREE.Box3().setFromObject(thing);
-        const share = Math.min(1, 17 / (size.max.y - size.min.y));
+        const share = Math.min(1, 17 / (size.max.y - size.min.y), 24 / (size.max.x - size.min.x));
         thing.scale.multiplyScalar(share);
         thing.position.y -= ((size.max.y + size.min.y) / 2) * share;
       }
       thing.visible = false;
-      holder.add(thing);
-      return [id, thing];
-    }),
-  );
-  await pause();
+      held.set(clue.id, thing);
+      await rest();
+    }
+    return { root, guests, shades, held, lights: story.things.map(() => createLight(root)) };
+  }
 
+  let story: Case | undefined;
+  let plan: House;
+  let cast: Awaited<ReturnType<typeof createCast>> | undefined;
   let last = 0;
   let since = 0;
   let holding: string | undefined;
@@ -132,18 +137,36 @@ async function createWorld(story: Case, surfaces: Surfaces, floor: Mirror) {
   /** Shows these rooms, and the guests who are in them. */
   function show(names: Set<RoomName>, eye: THREE.Vector3) {
     house.show(names, eye);
-    story.guests.forEach(({ room }, i) => {
-      guests[i].root.visible = shades[i].visible = names.has(room);
+    story?.guests.forEach(({ room }, i) => {
+      if (cast) cast.guests[i].root.visible = cast.shades[i].visible = names.has(room);
     });
   }
 
   return {
-    story,
-    plan,
+    story: () => story,
+    plan: () => plan,
     scene,
     hands,
     glasses: house.glasses,
     show,
+    /** Changes everything into another chapter. Ready is called for each new part, while the rest is still being made. */
+    async open(next: Case, ready: (part: THREE.Object3D) => void) {
+      const layout = buildHouse(next);
+      const guests = await createCast(next);
+      ready(guests.root);
+      await house.build(layout, rest, ready);
+      // The last chapter is over, so its guests and clues can go.
+      if (cast) {
+        for (const part of [cast.root, ...cast.held.values()]) {
+          paints.forget(part);
+          part.removeFromParent();
+        }
+      }
+      house.arrange(next, layout);
+      scene.add(guests.root);
+      holder.add(...guests.held.values());
+      [story, plan, cast, last, holding] = [next, layout, guests, 0, undefined];
+    },
     use(colors: Colors) {
       const { lampOff } = colors;
       const [everywhere, lamp, moon] = light.value;
@@ -166,6 +189,8 @@ async function createWorld(story: Case, surfaces: Surfaces, floor: Mirror) {
     },
     /** Puts everything where it is now. Still is for people who want less movement. */
     update(game: Game, still: boolean, names: Set<RoomName>) {
+      if (!cast || !story) return false;
+      const { guests, shades, lights, held } = cast;
       const { time, me, open, near, found } = game;
       const dt = Math.min(0.05, Math.max(0, time - last));
       last = time;
@@ -208,7 +233,7 @@ async function createWorld(story: Case, surfaces: Surfaces, floor: Mirror) {
   };
 }
 
-type World = Awaited<ReturnType<typeof createWorld>>;
+type World = ReturnType<typeof createWorld>;
 
 export async function createScene() {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -219,6 +244,7 @@ export async function createScene() {
   await pause();
 
   const surfaces = await createSurfaces(renderer, MADE_OF);
+  await pause();
   const floor = createMirror({ soft: true });
   floor.layers.set(IN_MIRROR);
   const ground = new THREE.Vector3();
@@ -233,13 +259,28 @@ export async function createScene() {
   const handCamera = new THREE.PerspectiveCamera(42, 1, 1, 200);
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const paceOf = watchPace();
-  let world: World | undefined;
+  const world = createWorld(surfaces, floor);
+  await pause();
   let colors: Colors | undefined;
 
   function applyColors(next: Colors) {
     // Painting takes a moment, so only do it for new colours.
-    if (next !== colors && JSON.stringify(next) !== JSON.stringify(colors)) world?.use(next);
+    const story = world.story();
+    if (story && next !== colors && JSON.stringify(next) !== JSON.stringify(colors)) world.use(colorsOf(next, story));
     colors = next;
+  }
+
+  /** Starts with the shaders of a part while the next ones are still being built. */
+  const getReady = (part: THREE.Object3D) => startShaders(renderer, part, camera, world.scene, { target: floor.target, shows: floor.layers });
+
+  /** Mirrors on a wall show everything as it is, so they need most shaders once more. They are dark until then. */
+  let clear = false;
+  async function clearMirrors() {
+    renderer.setRenderTarget(floor.target);
+    renderer.compile(world.scene, camera);
+    renderer.setRenderTarget(null);
+    await allReady(renderer);
+    clear = true;
   }
 
   function placeCamera(eye: Eye, width: number, height: number) {
@@ -273,13 +314,14 @@ export async function createScene() {
     floor.aim(camera, ground, up);
     floor.draw(renderer, world.scene, Math.ceil(wide / 2), Math.ceil(tall / 2));
 
+    if (!clear) return;
     frustum.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    for (const glass of world.glasses) {
+    for (const glass of world.glasses()) {
       const { own, mesh, corners, facing } = glass;
       middle.setFromMatrixPosition(mesh.matrixWorld);
       const eye = camera.position;
       if (!names.has(own) || facing.dot(middle) > facing.dot(eye) || !frustum.intersectsObject(mesh)) continue;
-      if (!canSee(world.plan, { x: eye.x, y: eye.z }, { x: middle.x + facing.x * 8, y: middle.z + facing.z * 8 })) continue;
+      if (!canSee(world.plan(), { x: eye.x, y: eye.z }, { x: middle.x + facing.x * 8, y: middle.z + facing.z * 8 })) continue;
       const pane = paneOf(glass);
       pane.aim(camera, middle, facing);
       // Only the part of the picture that the mirror shows is drawn.
@@ -298,7 +340,7 @@ export async function createScene() {
       scissor.w = Math.min(tall, Math.ceil(high * tall) + 2) - scissor.y;
       if (scissor.z <= 0 || scissor.w <= 0) continue;
       const kept = scissor.clone();
-      world.show(inGlass(world.plan, glass, pane.eye.position), eye);
+      world.show(inGlass(world.plan(), glass, pane.eye.position), eye);
       // The floor in the mirror does not mirror anything itself, and neither does the mirror.
       const { x } = floor.size;
       floor.size.x = 0;
@@ -314,42 +356,44 @@ export async function createScene() {
     }
   }
 
+  /** Nothing is drawn while the next house is put together. */
+  let open = false;
+
   return {
     /** Whether the house of this chapter is there. */
-    has: (story: Case) => world?.story === story,
+    has: (story: Case) => world.story() === story && open,
     /** Builds the house of a chapter and sends it to the graphics card, so that nothing stutters later. */
     async prepare(story: Case, next: Colors) {
-      if (world?.story === story) return;
-      const made = await createWorld(story, surfaces, floor);
-      made.use(next);
-      for (const glass of made.glasses) paneOf(glass);
+      if (open && world.story() === story) return;
+      open = false;
       placeCamera({ x: HOUSE.w / 2, y: HOUSE.h / 2, z: EYES, face: 0, pitch: 0, angle: 1.1 }, 16, 9);
-      await renderer.compileAsync(made.scene, camera);
-      await renderer.compileAsync(made.hands, handCamera);
-      // Mirrors keep more shades than a screen, so they need their own programs.
-      renderer.setRenderTarget(floor.target);
-      const compiled = renderer.compileAsync(made.scene, camera);
-      renderer.setRenderTarget(null);
-      await compiled;
-      made.scene.traverse((part) => {
-        part.userData.culled = part.frustumCulled;
+      await world.open(story, getReady);
+      world.use(colorsOf(next, story));
+      for (const glass of world.glasses()) paneOf(glass);
+      renderer.compile(world.hands, handCamera);
+      getReady(world.scene);
+      await allReady(renderer);
+      // A small picture of everything sends it to the graphics card.
+      const before = new Map<THREE.Object3D, [culled: boolean, shown: boolean]>();
+      world.scene.traverse((part) => {
+        before.set(part, [part.frustumCulled, part.visible]);
         part.frustumCulled = false;
+        part.visible = true;
       });
       renderer.setSize(64, 36, false);
       floor.aim(camera, ground, up);
-      floor.draw(renderer, made.scene, 32, 18);
+      floor.draw(renderer, world.scene, 32, 18);
       renderer.clear();
-      renderer.render(made.scene, camera);
-      made.scene.traverse((part) => {
-        part.frustumCulled = part.userData.culled;
-      });
+      renderer.render(world.scene, camera);
+      for (const [part, was] of before) [part.frustumCulled, part.visible] = was;
       await caughtUp(renderer);
-      world = made;
       colors = next;
+      open = true;
+      // The game can start already.
+      if (!clear) void clearMirrors();
     },
     /** Draws the game as large as asked and returns the picture. */
     render(game: Game, next: Colors, width: number, height: number) {
-      if (!world) return renderer.domElement;
       applyColors(next);
       const share = Math.min(1, 1500 / Math.max(width, height)) * paceOf();
       const wide = Math.round(width * share);
@@ -357,7 +401,7 @@ export async function createScene() {
       if (renderer.domElement.width !== wide || renderer.domElement.height !== tall) renderer.setSize(wide, tall, false);
       const eye = eyeOf(game);
       placeCamera(eye, width, height);
-      const names = inSight(world.plan, eye, eye.face, Math.atan(Math.tan(eye.angle / 2) * camera.aspect) + 0.06);
+      const names = inSight(world.plan(), eye, eye.face, Math.atan(Math.tan(eye.angle / 2) * camera.aspect) + 0.06);
       const holds = world.update(game, calm.matches, names);
       world.show(names, camera.position);
       drawMirrors(world, names, wide, tall);

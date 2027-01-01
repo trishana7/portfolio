@@ -3,7 +3,7 @@
 import { box, type Ctx, disc, drawKeys, drawLabel, drawStick, LAMP } from "../canvas";
 import { type Eye, toScreen } from "../eye";
 import { cases } from "./cases";
-import { COAT, type Colors, getColors } from "./colors";
+import { COAT, type Colors, colorsOf, getColors } from "./colors";
 import { eyeOf, type Game, hasNews, unsearched } from "./engine";
 import { canSee, DEEP, HALL, HOUSE, roomAt, THICK } from "./house";
 import { loadProgress } from "./progress";
@@ -79,6 +79,7 @@ function drawNames(ctx: Ctx, game: Game, eye: Eye, font: string) {
 
 function drawMap(ctx: Ctx, p: Colors, game: Game, font: string) {
   const { house, me, face, width, time } = game;
+  const { walls } = colorsOf(p, game.case);
   const wide = Math.min(196, width * 0.3);
   const scale = wide / HOUSE.w;
   const x = width - wide - 26;
@@ -88,7 +89,7 @@ function drawMap(ctx: Ctx, p: Colors, game: Game, font: string) {
   const left = unsearched(game);
   for (const room of house.rooms) {
     ctx.globalAlpha = room === here ? 1 : 0.62;
-    box(ctx, p.walls[room.name], x + room.x * scale, y + room.y * scale, room.w * scale, room.h * scale, 3);
+    box(ctx, walls[room.name], x + room.x * scale, y + room.y * scale, room.w * scale, room.h * scale, 3);
     ctx.globalAlpha = 1;
     if (room === here) {
       ctx.strokeStyle = "#ffffff";

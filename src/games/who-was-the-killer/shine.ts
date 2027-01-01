@@ -1,6 +1,5 @@
 // How lamps and windows light the house. Nothing in a room moves, so this is
 // worked out once for every corner of every shape.
-import type * as THREE from "three";
 
 import type { Shine } from "../paints";
 import { DEEP, furniture, HALL, HIGH, type Room, type Solid, THICK, WIDE } from "./house";
@@ -20,10 +19,24 @@ const AROUND = Array.from({ length: 7 }, (_, i) => ({
 /** The way to the moon: along the wall, up, and out of the window. */
 export const MOON = { x: 0.16, z: 0.62, y: -0.77 };
 
-/** Whether something stands between two places. Asked very often, so it makes no lists. */
-function blocked(solids: Solid[], x: number, y: number, z: number, dx: number, dy: number, dz: number) {
-  const [overX, overY, overZ] = [1 / (dx || 1e-9), 1 / (dy || 1e-9), 1 / (dz || 1e-9)];
-  for (const { x: left, y: top, w, h, low = 0, tall } of solids) {
+/** Those of them that could be between a place and anywhere in this box. There are few, and they are asked for every ray. */
+const close: Solid[] = [];
+function gather(solids: Solid[], x: number, y: number, z: number, fromX: number, toX: number, fromY: number, toY: number, toZ: number) {
+  close.length = 0;
+  for (const solid of solids) {
+    if (solid.tall < z || (solid.low ?? 0) > toZ) continue;
+    if (solid.x > Math.max(x, toX) || solid.x + solid.w < Math.min(x, fromX)) continue;
+    if (solid.y > Math.max(y, toY) || solid.y + solid.h < Math.min(y, fromY)) continue;
+    close.push(solid);
+  }
+}
+
+/** Whether one of the close things stands between two places. */
+function blocked(x: number, y: number, z: number, dx: number, dy: number, dz: number) {
+  const overX = 1 / (dx || 1e-9);
+  const overY = 1 / (dy || 1e-9);
+  const overZ = 1 / (dz || 1e-9);
+  for (const { x: left, y: top, w, h, low = 0, tall } of close) {
     // A little smaller than it is, so that nothing is in its own shadow.
     const ax = (left + 1.5 - x) * overX;
     const bx = (left + w - 1.5 - x) * overX;
@@ -45,21 +58,15 @@ export function shineOf(room: Room): Shine {
   const { solids, window: pane } = furniture[room.name];
   const lamps = lampsOf(room);
   const deep = room.name === "hall" ? HALL : DEEP;
-  const sides = [
-    { far: (p: THREE.Vector3) => p.x, along: (n: THREE.Vector3) => n.x },
-    { far: (p: THREE.Vector3) => room.w - p.x, along: (n: THREE.Vector3) => -n.x },
-    { far: (p: THREE.Vector3) => p.z, along: (n: THREE.Vector3) => n.z },
-    { far: (p: THREE.Vector3) => deep - p.z, along: (n: THREE.Vector3) => -n.z },
-    { far: (p: THREE.Vector3) => p.y, along: (n: THREE.Vector3) => n.y },
-    { far: (p: THREE.Vector3) => HIGH - p.y, along: (n: THREE.Vector3) => -n.y },
-  ];
+  /** How much a wall, the floor or the ceiling darkens what is next to it. */
+  const near = (far: number, along: number) => (along < 0.5 && far < 110 ? 1 - 0.3 * Math.exp(-Math.max(0, far) / 16) : 1);
 
-  return (at, facing) => {
+  return (at, facing, into, place) => {
     // Corners are darker, and so is the floor next to something heavy.
     let open = 0.84 + facing.y * 0.16;
-    for (const { far, along } of sides) {
-      if (along(facing) < 0.5) open *= 1 - 0.3 * Math.exp(-Math.max(0, far(at)) / 16);
-    }
+    open *= near(at.x, facing.x) * near(room.w - at.x, -facing.x);
+    open *= near(at.z, facing.z) * near(deep - at.z, -facing.z);
+    open *= near(at.y, facing.y) * near(HIGH - at.y, -facing.y);
     if (facing.y > 0.5 && at.y < 2) {
       for (const { x, y, w, h, low = 0 } of solids) {
         const dx = Math.max(x - at.x, 0, at.x - x - w);
@@ -69,7 +76,10 @@ export function shineOf(room: Room): Shine {
     }
 
     let lamp = 0;
+    const [fromX, fromY, fromZ] = [at.x + facing.x, at.z + facing.z, at.y + facing.y];
     for (const { x, y } of lamps) {
+      if (Math.hypot(x - at.x, y - at.z) > 435) continue;
+      gather(solids, fromX, fromY, fromZ, x - 16, x + 16, y - 16, y + 16, LAMP_HIGH);
       for (const around of AROUND) {
         const dx = x + around.x - at.x;
         const dy = y + around.y - at.z;
@@ -80,7 +90,7 @@ export function shineOf(room: Room): Shine {
         // The shade lets a soft light through to the ceiling.
         const bright = dz < 0 ? 0.3 : Math.max(0, towards);
         if (bright <= 0) continue;
-        if (dz > 0 && blocked(solids, at.x + facing.x, at.z + facing.z, at.y + facing.y, dx, dy, dz)) continue;
+        if (dz > 0 && close.length > 0 && blocked(fromX, fromY, fromZ, dx, dy, dz)) continue;
         lamp += bright / (1 + (away / 120) ** 2) / AROUND.length;
       }
     }
@@ -92,10 +102,13 @@ export function shineOf(room: Room): Shine {
       const x = at.x + MOON.x * far;
       const z = at.y + MOON.z * far;
       const inside = Math.abs(x - pane.x) < pane.w / 2 && z > pane.low && z < pane.tall;
-      if (inside && !blocked(solids, at.x + facing.x, at.z + facing.z, at.y + facing.y, MOON.x * far, MOON.y * far, MOON.z * far)) {
-        moon = towards;
+      if (inside) {
+        gather(solids, fromX, fromY, fromZ, x - 2, x + 2, -2, 2, z + 2);
+        if (!blocked(fromX, fromY, fromZ, MOON.x * far, MOON.y * far, MOON.z * far)) moon = towards;
       }
     }
-    return [open, lamp, moon];
+    into[place] = open;
+    into[place + 1] = lamp;
+    into[place + 2] = moon;
   };
 }

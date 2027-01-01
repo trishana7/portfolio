@@ -5,21 +5,21 @@ import { add, group, limb, sheet, softBox, turned, type Vec } from "@/three/shap
 import type { Surface } from "@/three/surfaces";
 
 import type { Paints } from "../paints";
-import type { Model } from "./cases";
+import type { Model, Thing } from "./cases";
 import type { Colors } from "./colors";
+import { finds } from "./finds";
 
 const PAPER = "#fbf3e4";
 const INK = "#4b3a52";
 const BRASS = "#d9a94e";
 const STEEL = "#c3c8d2";
 
-/** Something about 20 wide, with its middle at the origin. Flat things face +z. */
-export function createThing(paints: Paints<Colors>, model: Model) {
-  const root = new THREE.Group();
+/** What all clues are put together from. */
+export function createTools(paints: Paints<Colors>, color = INK) {
   // What you hold is close to your eyes, so its surfaces are finer than those of a room.
   const made = (color: string, of: Surface, rough = 1, span = 14) => paints.plain(color, { of, rough, span });
   const paper = made(PAPER, "paper");
-  const ink = made(INK, "plain");
+  const ink = made(color, "plain");
   const brass = made(BRASS, "metal", 1, 16);
   const box = (parent: THREE.Object3D, size: Vec, at: Vec, material: THREE.Material, turn?: Vec) =>
     add(parent, softBox(...size, Math.min(0.35, Math.min(...size) * 0.3)), material, { at, turn });
@@ -51,6 +51,21 @@ export function createThing(paints: Paints<Colors>, model: Model) {
       }
     });
   }
+  return { paints, made, paper, ink, brass, box, round, spin, page, write };
+}
+
+export type Tools = ReturnType<typeof createTools>;
+
+/** Something about 20 wide, with its middle at the origin. Flat things face +z. */
+export function createThing(paints: Paints<Colors>, { model, hour = 9, ink: color }: Pick<Thing, "model" | "hour" | "ink">) {
+  const root = new THREE.Group();
+  const tools = createTools(paints, color);
+  const find = finds[model];
+  if (find) {
+    find(root, tools);
+    return root;
+  }
+  const { made, paper, ink, brass, box, round, spin, page, write } = tools;
 
   if (model === "letter") {
     page(root, 15, 19, paper, 3);
@@ -167,9 +182,9 @@ export function createThing(paints: Paints<Colors>, model: Model) {
       const turn = (i / 12) * Math.PI * 2;
       box(root, [0.35, i % 3 ? 0.6 : 1.1, 0.1], [Math.sin(turn) * 3.9, Math.cos(turn) * 3.9, 1.1], ink, [0, 0, -turn]);
     }
-    // Nine o'clock.
     box(root, [0.35, 3.4, 0.1], [0, 1.6, 1.25], ink);
-    box(root, [2.4, 0.5, 0.1], [-1.1, 0, 1.25], ink);
+    const turn = (hour / 12) * Math.PI * 2;
+    box(root, [0.5, 2.4, 0.1], [Math.sin(turn) * 1.1, Math.cos(turn) * 1.1, 1.3], ink, [0, 0, -turn]);
     // The glass is cracked.
     const crack = made("#8d93a5", "plain", 0.4);
     for (const [x, y, long, turn] of [[1.4, -1, 5, 0.8], [2.4, 0.6, 3.4, -0.4], [0.6, -2.4, 3.2, 1.9], [-1, 1.4, 3, 2.5]]) {
@@ -205,4 +220,16 @@ export const lying: Partial<Record<Model, { lift: number; turn: Vec; size?: numb
   music: { lift: 11, turn: [-0.2, 0, 0] },
   note: { lift: 0, turn: [0, 0, 0.06] },
   candlestick: { lift: 0, turn: [0.3, 0.6, 0.5], size: 0.8 },
+  button: { lift: -14.6, turn: [-Math.PI / 2, 0, 0.4], size: 0.3 },
+  cards: { lift: -7, turn: [-Math.PI / 2, 0, 0.2], size: 0.8 },
+  ticket: { lift: -5.6, turn: [-Math.PI / 2, 0, 0.3], size: 0.5 },
+  pan: { lift: -5.4, turn: [0, -0.5, 0] },
+  radio: { lift: 0.6, turn: [0, 0.2, 0] },
+  boots: { lift: -1, turn: [0, Math.PI, 0], size: 0.8 },
+  axe: { lift: 0, turn: [0, -Math.PI / 2, 0] },
+  record: { lift: -2, turn: [-0.3, -Math.PI / 2, 0], size: 0.9 },
+  phone: { lift: 0.6, turn: [0, Math.PI, 0], size: 0.8 },
+  photo: { lift: 0, turn: [-0.2, 0, 0], size: 0.6 },
+  napkins: { lift: -3.4, turn: [0, 0.3, 0], size: 0.8 },
+  wine: { lift: 2, turn: [0, 0, 0] },
 };

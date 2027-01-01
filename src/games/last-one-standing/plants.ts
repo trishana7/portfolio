@@ -6,7 +6,7 @@ import { seededRandom } from "@/lib/random";
 import type { Shared } from "@/three/dress";
 import { createEcho, IN_MIRROR } from "@/three/mirror";
 import { rest } from "@/three/rest";
-import { group, sheet, type Vec } from "@/three/shapes";
+import { sheet, type Vec } from "@/three/shapes";
 import { type Made, unroll } from "@/three/surfaces";
 
 import type { Paints } from "../paints";
@@ -33,7 +33,7 @@ export function inSight({ x, y, face, side }: Sight, spot: Point, wide: number) 
 
 /** Puts a surface on a shape that will be drawn this large. */
 function laid(geometry: THREE.BufferGeometry, made: Made, scale: Vec) {
-  geometry.setAttribute("uv", unroll(geometry, made, new THREE.Vector3(...scale), 0));
+  geometry.setAttribute("uv", new THREE.BufferAttribute(unroll(geometry, made, new THREE.Vector3(...scale), 0), 2));
   return geometry;
 }
 
@@ -284,8 +284,8 @@ export async function createPlants(paints: Paints<Scenery>, light: Shared<THREE.
     { at: [0.45, 0.68, 0.3], r: [0.56, 0.86, 0.56] }, { at: [-0.42, 0.72, 0.35], r: [0.58, 0.88, 0.58] },
     { at: [0.1, 0.62, -0.5], r: [0.58, 0.84, 0.58] }, { at: [-0.5, 0.5, -0.3], r: [0.46, 0.7, 0.46] },
   ];
-  // The bush you hide in is drawn thinner, so that you still see something.
-  const thin = group(root);
+  // The bush you hide in is drawn thinner, so that you still see something. It joins the others later.
+  const thin = new THREE.Group();
   const thinLeaf = paints.matt((p) => p.leaf, leafy, { transparent: true, opacity: 0.3, depthWrite: false });
   const thick = [tops, sides].map((lumps, i) => {
     const size: Vec = [36, 34, 36];
@@ -394,6 +394,7 @@ export async function createPlants(paints: Paints<Scenery>, light: Shared<THREE.
 
   return {
     root,
+    thin,
     /** Shows a thinner bush around you. */
     hideIn(bush?: Round) {
       hiding = bush;

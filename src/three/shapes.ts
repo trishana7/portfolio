@@ -61,7 +61,8 @@ function lay(mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>) {
   const { made, unit } = mesh.material.userData;
   if (!unit || mesh.geometry.userData.laid) return;
   const geometry = new THREE.BufferGeometry().copy(mesh.geometry);
-  geometry.setAttribute("uv", unroll(mesh.geometry, made, size.setFromMatrixScale(mesh.matrixWorld).multiplyScalar(unit), laid++));
+  const spots = unroll(mesh.geometry, made, size.setFromMatrixScale(mesh.matrixWorld).multiplyScalar(unit), laid++);
+  geometry.setAttribute("uv", new THREE.BufferAttribute(spots, 2));
   geometry.userData.laid = true;
   mesh.geometry = geometry;
 }
